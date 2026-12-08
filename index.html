@@ -1,235 +1,3284 @@
-/**
- * ============================================================================
- * ENGLISH DICTIONARY AI – KAMUS BAHASA INGGRIS SUPER CANGGIH
- * Backend Google Apps Script (Kode.gs)
- * Dirancang oleh: Zainal Abidin, S.Pd @ 2026
- * ============================================================================
- * Cara Penggunaan di Google Apps Script:
- * 1. Buka https://script.google.com -> Proyek Baru.
- * 2. Salin seluruh kode ini ke file "Kode.gs".
- * 3. Buat file HTML baru bernama "Index" (Index.html), lalu salin kode Index.html.
- * 4. Klik "Terapkan" (Deploy) -> "Deployment baru" -> pilih "Aplikasi Web".
- * 5. Akses: "Siapa saja" (Anyone), lalu klik "Terapkan".
- * ============================================================================
- */
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KAMUS BAHASA INGGRIS – English Dictionary AI</title>
 
-/**
- * Menangani permintaan HTTP GET untuk merender halaman utama aplikasi web.
- * @param {Object} e - Parameter event dari Apps Script.
- * @return {HtmlOutput} Halaman HTML responsif yang siap ditampilkan.
- */
-function doGet(e) {
-  try {
-    var template = HtmlService.createTemplateFromFile('Index');
-    return template.evaluate()
-      .setTitle('KAMUS BAHASA INGGRIS - English Dictionary AI')
-      .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no')
-      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-  } catch (error) {
-    return HtmlService.createHtmlOutput(
-      '<div style="font-family:sans-serif;padding:24px;color:#b91c1c;">' +
-      '<h2>Terjadi Kesalahan Memuat Aplikasi</h2>' +
-      '<p>Pastikan Anda sudah membuat file HTML bernama <b>Index</b> (Index.html).</p>' +
-      '<pre>' + error.toString() + '</pre></div>'
-    );
-  }
-}
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
 
-/**
- * Fungsi helper opsional untuk menyisipkan file HTML terpisah jika suatu saat dibutuhkan.
- * @param {string} filename - Nama file HTML.
- * @return {string} Konten HTML.
- */
-function include(filename) {
-  return HtmlService.createHtmlOutputFromFile(filename).getContent();
-}
+  <!-- Google Fonts: Fredoka (ceria & ramah edukasi) + Plus Jakarta Sans (bersih & modern) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
-/**
- * Mengambil konfigurasi aplikasi dan kata tambahan dari Google Spreadsheet (jika terhubung).
- * Aplikasi tetap berjalan 100% normal meski belum dihubungkan ke Spreadsheet.
- * @return {Object} Status dan daftar kata kustom dari Spreadsheet.
- */
-function getAppInitialData() {
-  try {
-    var props = PropertiesService.getScriptProperties();
-    var sheetId = props.getProperty('SPREADSHEET_ID');
-    var customWords = [];
+  <style>
+    :root {
+      --font-display: 'Fredoka', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+    }
 
-    if (sheetId) {
-      var ss = SpreadsheetApp.openById(sheetId);
-      var sheet = ss.getSheetByName('Kamus');
-      if (sheet) {
-        var data = sheet.getDataRange().getValues();
-        // Baris pertama dianggap header: [en, ipa, id, category, emoji, exampleEn, exampleId, synonyms, tip]
-        for (var i = 1; i < data.length; i++) {
-          if (data[i][0] && data[i][2]) {
-            customWords.push({
-              en: String(data[i][0]).trim(),
-              ipa: String(data[i][1] || '/' + String(data[i][0]).toLowerCase() + '/').trim(),
-              id: String(data[i][2]).trim(),
-              category: String(data[i][3] || 'Sehari-hari').trim(),
-              emoji: String(data[i][4] || '📘').trim(),
-              exEn: String(data[i][5] || 'This is an example using the word ' + data[i][0] + '.').trim(),
-              exId: String(data[i][6] || 'Ini adalah contoh kalimat menggunakan kata ' + data[i][2] + '.').trim(),
-              syn: String(data[i][7] || '-').trim(),
-              tip: String(data[i][8] || 'Latih pengucapan kata ini secara berkala.').trim()
-            });
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background-color: #f8faff;
+      background-image:
+        radial-gradient(circle at 8% 12%, rgba(254, 240, 138, 0.45) 0%, transparent 32%),
+        radial-gradient(circle at 92% 18%, rgba(244, 114, 182, 0.18) 0%, transparent 36%),
+        radial-gradient(circle at 85% 82%, rgba(167, 243, 208, 0.35) 0%, transparent 35%),
+        radial-gradient(circle at 12% 85%, rgba(196, 181, 253, 0.30) 0%, transparent 35%);
+      background-attachment: fixed;
+      color: #1e293b;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    .font-display {
+      font-family: var(--font-display);
+    }
+
+    /* Gradasi judul persis seperti tampilan aplikasi */
+    .title-gradient {
+      background: linear-gradient(90deg, #2563eb 0%, #6366f1 45%, #d946ef 78%, #ec4899 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Sembunyikan scrollbar horizontal kategori agar rapi */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Warna border pastel berulang untuk kartu kosakata */
+    .card-border-sky {
+      border: 2px solid #93c5fd;
+      box-shadow: 0 8px 24px -10px rgba(59, 130, 246, 0.18);
+    }
+    .card-border-amber {
+      border: 2px solid #fde047;
+      box-shadow: 0 8px 24px -10px rgba(234, 179, 8, 0.2);
+    }
+    .card-border-pink {
+      border: 2px solid #fbcfe8;
+      box-shadow: 0 8px 24px -10px rgba(236, 72, 153, 0.16);
+    }
+    .card-border-mint {
+      border: 2px solid #86efac;
+      box-shadow: 0 8px 24px -10px rgba(16, 185, 129, 0.16);
+    }
+    .card-border-purple {
+      border: 2px solid #ddd6fe;
+      box-shadow: 0 8px 24px -10px rgba(139, 92, 246, 0.18);
+    }
+
+    .word-card {
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+    }
+    .word-card:hover {
+      transform: translateY(-4px);
+    }
+
+    /* Animasi tombol suara saat berbicara */
+    @keyframes speakPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .speaking-active {
+      animation: speakPulse 0.7s ease-in-out infinite;
+      background-color: #10b981 !important;
+      color: #ffffff !important;
+    }
+
+    /* Animasi mikrofon aktif */
+    @keyframes micRing {
+      0% { box-shadow: 0 0 0 0 rgba(236, 72, 153, 0.55); }
+      70% { box-shadow: 0 0 0 14px rgba(236, 72, 153, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(236, 72, 153, 0); }
+    }
+    .mic-listening {
+      animation: micRing 1.2s infinite;
+    }
+
+    /* Dekorasi huruf latar belakang lembut */
+    .bg-deco {
+      position: fixed;
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+      font-family: var(--font-display);
+      font-weight: 700;
+      opacity: 0.12;
+    }
+
+    /* Modal animasi */
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.94) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-animate {
+      animation: modalPop 0.22s ease-out forwards;
+    }
+
+    /* Latar belakang biru tua bertitik untuk Modal Profil Pengembang */
+    .dev-dotted-bg {
+      background-color: #131342;
+      background-image: radial-gradient(rgba(129, 140, 248, 0.26) 1.25px, transparent 1.25px);
+      background-size: 20px 20px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Dekorasi Latar Belakang Pastel -->
+  <div class="bg-deco text-6xl text-pink-400" style="bottom: 14%; left: 4%;">C</div>
+  <div class="bg-deco text-7xl text-blue-400" style="top: 42%; right: 3%; transform: rotate(14deg);">B</div>
+  <div class="bg-deco text-5xl text-emerald-400" style="bottom: 22%; right: 6%;">★</div>
+  <div class="bg-deco text-6xl text-amber-400" style="top: 22%; left: 3%; transform: rotate(-12deg);">A</div>
+
+  <!-- ======================================================================= -->
+  <!-- HEADER BAR UTAMA                                                        -->
+  <!-- ======================================================================= -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b-4 border-amber-400 rounded-b-[28px] shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+      <!-- Kiri: Logo & Judul -->
+      <div class="flex items-center gap-3.5 min-w-0">
+        <!-- Logo Avatar Squircle -->
+        <div class="shrink-0 w-12 h-12 sm:w-14 sm:h-14 rounded-2xl p-0.5 bg-gradient-to-tr from-amber-400 via-pink-500 to-indigo-500 shadow-md">
+          <div class="w-full h-full rounded-[14px] bg-gradient-to-b from-sky-100 to-blue-200 flex flex-col items-center justify-center relative overflow-hidden">
+            <span class="text-2xl sm:text-3xl leading-none" aria-hidden="true">👨‍🏫</span>
+            <span class="text-[7px] font-extrabold text-white bg-blue-600 px-1.5 rounded-full -mt-0.5 tracking-tight">AI</span>
+          </div>
+        </div>
+
+        <div class="min-w-0">
+          <h1 class="font-display text-xl sm:text-3xl font-bold tracking-wide title-gradient leading-tight truncate">
+            KAMUS BAHASA INGGRIS
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium truncate">
+            Aplikasi ini dirancang oleh: <span class="text-blue-600 font-bold">Zainal Abidin, S.Pd</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Kanan: 3 Tombol Ikon Utilitas -->
+      <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <!-- Tombol Panduan / Sambutan -->
+        <button onclick="openModal('guideModal')" title="Panduan & Tentang Aplikasi"
+          class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-sky-50 hover:bg-sky-100 border-2 border-sky-200 flex items-center justify-center text-lg sm:text-xl transition active:scale-95 shadow-sm">
+          👋
+        </button>
+
+        <!-- Tombol Pengaturan Suara Realistis -->
+        <button onclick="openModal('voiceModal')" title="Pengaturan Suara & Aksen"
+          class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center transition active:scale-95 shadow-md shadow-emerald-200">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14" />
+          </svg>
+        </button>
+
+        <!-- Tombol Profil Pengembang Aplikasi -->
+        <button onclick="openProfileModal()" title="Profil Pengembang Aplikasi"
+          class="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 hover:opacity-95 text-white flex items-center justify-center transition active:scale-95 shadow-md shadow-purple-200">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================= -->
+  <!-- KONTEN UTAMA APLIKASI                                                   -->
+  <!-- ======================================================================= -->
+  <main class="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- PANEL KONTROL UTAMA (PUTIH BERSIH SESUAI SCREENSHOT) -->
+    <section class="bg-white/95 backdrop-blur-sm rounded-[32px] p-4 sm:p-6 shadow-xl shadow-indigo-100/60 border border-white mb-7">
+
+      <!-- 1. Toggle Arah Bahasa (2 Kolom Besar) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        <button id="btnDirEnId" onclick="setDirection('en-id')"
+          class="flex items-center justify-center gap-2.5 py-3.5 px-5 rounded-2xl font-display text-base sm:text-lg font-semibold transition-all duration-200 bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-200">
+          <span class="font-extrabold tracking-tight text-sm opacity-90">GB</span>
+          <span>Inggris ➔ Indonesia</span>
+        </button>
+
+        <button id="btnDirIdEn" onclick="setDirection('id-en')"
+          class="flex items-center justify-center gap-2.5 py-3.5 px-5 rounded-2xl font-display text-base sm:text-lg font-semibold transition-all duration-200 bg-slate-100/90 hover:bg-slate-200/70 text-slate-700 border border-slate-200">
+          <span class="font-extrabold tracking-tight text-sm opacity-80">ID</span>
+          <span>Indonesia ➔ Inggris</span>
+        </button>
+      </div>
+
+      <!-- 2. Tab Navigasi: Kamus A-Z | Favorit | Kuis Seru -->
+      <div class="grid grid-cols-3 gap-2 bg-slate-100/80 p-1.5 rounded-2xl mb-5">
+        <button id="tabKamus" onclick="switchTab('kamus')"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-bold text-sm sm:text-base transition-all bg-white text-indigo-600 shadow-sm">
+          <span>📖</span>
+          <span class="truncate">Kamus A–Z</span>
+        </button>
+
+        <button id="tabFavorit" onclick="switchTab('favorit')"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-bold text-sm sm:text-base transition-all text-slate-600 hover:text-slate-900">
+          <span>❤️</span>
+          <span class="truncate">Favorit</span>
+          <span id="favCountBadge" class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-pink-500 text-white text-xs font-extrabold">0</span>
+        </button>
+
+        <button id="tabKuis" onclick="switchTab('kuis')"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-bold text-sm sm:text-base transition-all text-slate-600 hover:text-slate-900">
+          <span>🎮</span>
+          <span class="truncate">Kuis Seru</span>
+        </button>
+      </div>
+
+      <!-- KONTROL KHUSUS MODE KAMUS & FAVORIT -->
+      <div id="dictionaryControls">
+        <!-- 3. Kotak Pencarian Kuning + Tombol Mikrofon Pink -->
+        <div class="relative flex items-center bg-amber-50/40 border-2 border-amber-300 focus-within:border-amber-400 focus-within:ring-4 focus-within:ring-amber-100 rounded-2xl px-3.5 py-2 mb-4 transition-all">
+          <span class="text-xl mr-2.5 select-none">🔍</span>
+          <input id="searchInput" type="text" oninput="handleSearch()"
+            placeholder="Ketik kata Bahasa Inggris atau Indonesia..."
+            class="w-full bg-transparent text-slate-700 placeholder-slate-400 text-sm sm:text-base font-medium focus:outline-none py-1.5" />
+
+          <!-- Tombol Hapus Pencarian -->
+          <button id="clearSearchBtn" onclick="clearSearch()" title="Hapus pencarian"
+            class="hidden mr-2 w-8 h-8 rounded-xl bg-slate-200/80 hover:bg-slate-300 text-slate-600 font-bold text-xs flex items-center justify-center transition">
+            ✕
+          </button>
+
+          <!-- Tombol Pencarian Suara (Voice Search) -->
+          <button id="voiceSearchBtn" onclick="startVoiceSearch()" title="Cari kata dengan suara"
+            class="shrink-0 w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-pink-500 to-rose-600 hover:opacity-95 text-white flex items-center justify-center text-lg shadow-md shadow-pink-200 transition active:scale-95">
+            🎤
+          </button>
+        </div>
+
+        <!-- 4. Filter Kategori Horizontal -->
+        <div id="categoryBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 mb-4">
+          <!-- Diisi otomatis oleh JavaScript -->
+        </div>
+
+        <!-- 5. Pemilih Abjad A-Z + Badge Jumlah Kata -->
+        <div class="bg-indigo-50/50 border border-indigo-100 rounded-2xl p-3.5 sm:p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-indigo-800">
+              <span>🔤</span>
+              <span id="alphabetTitle">Pilih Abjad (Inggris A - Z):</span>
+            </div>
+            <span id="totalWordsBadge" class="px-3 py-1 rounded-full bg-white border border-pink-100 text-pink-600 text-xs font-extrabold shadow-sm">
+              0 Kata
+            </span>
+          </div>
+
+          <div id="alphabetGrid" class="flex flex-wrap gap-1.5 sm:gap-2">
+            <!-- Diisi otomatis oleh JavaScript -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- BAGIAN DAFTAR KARTU KOSAKATA (3 KOLOM)                                -->
+    <!-- ===================================================================== -->
+    <section id="dictionarySection">
+      <!-- Grid Kartu Kosakata -->
+      <div id="wordsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Kartu kosakata dirender oleh JavaScript -->
+      </div>
+
+      <!-- Tampilan Kosong / AI Lookup -->
+      <div id="emptyState" class="hidden bg-white rounded-[28px] p-8 sm:p-10 text-center border-2 border-dashed border-indigo-200 shadow-sm my-6">
+        <div class="text-5xl mb-3">🔎</div>
+        <h3 id="emptyStateTitle" class="font-display text-xl sm:text-2xl font-bold text-slate-800 mb-2">
+          Kata tidak ditemukan
+        </h3>
+        <p id="emptyStateDesc" class="text-sm text-slate-500 max-w-md mx-auto mb-5">
+          Coba ubah kata kunci pencarian atau reset filter yang aktif.
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <button onclick="resetAllFilters()"
+            class="px-5 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+            🔄 Reset Filter
+          </button>
+          <button id="aiLookupBtn" onclick="lookupWordWithAI()"
+            class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-pink-500 hover:opacity-95 text-white font-bold text-sm shadow-md transition">
+            ✨ Cari dengan AI / Tambah Kata
+          </button>
+        </div>
+      </div>
+
+      <!-- Tombol Tampilkan Lebih Banyak -->
+      <div id="loadMoreWrap" class="hidden text-center mt-8">
+        <button onclick="loadMoreWords()"
+          class="inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:opacity-95 text-white font-display font-bold text-base shadow-lg shadow-purple-200 transition active:scale-95">
+          <span>📚</span>
+          <span id="loadMoreText">Tampilkan Lebih Banyak</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- BAGIAN KUIS SERU INTERAKTIF                                           -->
+    <!-- ===================================================================== -->
+    <section id="quizSection" class="hidden">
+      <!-- Tampilan Awal Kuis -->
+      <div id="quizStartView" class="bg-white rounded-[32px] p-6 sm:p-8 shadow-xl shadow-indigo-100/60 border border-indigo-100 text-center">
+        <div class="text-5xl mb-3">🎮</div>
+        <h2 class="font-display text-2xl sm:text-3xl font-bold title-gradient mb-2">
+          Kuis Seru Kosakata
+        </h2>
+        <p class="text-sm sm:text-base text-slate-500 max-w-lg mx-auto mb-4">
+          Uji ingatan dan kemampuan mendengar Bahasa Inggrismu melalui 10 soal pilihan ganda interaktif!
+        </p>
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-xs sm:text-sm font-extrabold mb-6">
+          <span>🏆</span>
+          <span>Skor Tertinggi: <span id="quizHighScoreLabel">0</span></span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto">
+          <button onclick="startQuiz('en-id')"
+            class="p-5 rounded-3xl bg-gradient-to-br from-sky-50 to-indigo-50 hover:from-sky-100 hover:to-indigo-100 border-2 border-indigo-200 text-left transition active:scale-95">
+            <div class="text-3xl mb-2">🇬🇧</div>
+            <div class="font-display text-lg font-bold text-slate-800">Tebak Arti</div>
+            <div class="text-xs text-slate-500 mt-1">Lihat kata Inggris, pilih arti Bahasa Indonesianya.</div>
+          </button>
+
+          <button onclick="startQuiz('id-en')"
+            class="p-5 rounded-3xl bg-gradient-to-br from-pink-50 to-rose-50 hover:from-pink-100 hover:to-rose-100 border-2 border-pink-200 text-left transition active:scale-95">
+            <div class="text-3xl mb-2">🇮🇩</div>
+            <div class="font-display text-lg font-bold text-slate-800">Tebak Inggris</div>
+            <div class="text-xs text-slate-500 mt-1">Lihat arti Indonesia, pilih kata Bahasa Inggrisnya.</div>
+          </button>
+
+          <button onclick="startQuiz('listening')"
+            class="p-5 rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 border-2 border-emerald-200 text-left transition active:scale-95">
+            <div class="text-3xl mb-2">🎧</div>
+            <div class="font-display text-lg font-bold text-slate-800">Listening Quiz</div>
+            <div class="text-xs text-slate-500 mt-1">Dengarkan pelafalan suara lalu pilih arti yang benar.</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tampilan Bermain Kuis -->
+      <div id="quizPlayView" class="hidden bg-white rounded-[32px] p-5 sm:p-8 shadow-xl shadow-indigo-100/60 border border-indigo-100 max-w-3xl mx-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span id="quizProgressLabel" class="text-xs sm:text-sm font-extrabold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full">
+            Soal 1 / 10
+          </span>
+          <div class="flex items-center gap-2">
+            <span id="quizStreakBadge" class="text-xs sm:text-sm font-extrabold text-amber-600 bg-amber-50 px-3 py-1 rounded-full">
+              🔥 Streak: 0
+            </span>
+            <span id="quizScoreLabel" class="text-xs sm:text-sm font-extrabold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+              Skor: 0
+            </span>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden mb-6">
+          <div id="quizProgressBar" class="h-full bg-gradient-to-r from-indigo-500 to-pink-500 rounded-full transition-all duration-300" style="width: 10%;"></div>
+        </div>
+
+        <!-- Kartu Pertanyaan -->
+        <div class="text-center bg-slate-50 rounded-3xl p-6 border border-slate-100 mb-5">
+          <p id="quizPromptHint" class="text-xs sm:text-sm font-bold text-slate-500 mb-3">
+            Pilih arti yang tepat:
+          </p>
+          <div id="quizQuestionEmoji" class="text-5xl mb-2">📘</div>
+          <h3 id="quizQuestionMain" class="font-display text-3xl sm:text-4xl font-bold text-slate-800">
+            Word
+          </h3>
+          <p id="quizQuestionSub" class="text-sm text-slate-400 font-medium mt-1">/word/</p>
+
+          <button id="quizListenBtn" onclick="speakQuizWord()"
+            class="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-sm shadow-md shadow-emerald-200 transition active:scale-95">
+            <span>🔊</span>
+            <span>Dengar Pelafalan</span>
+          </button>
+        </div>
+
+        <!-- 4 Pilihan Jawaban -->
+        <div id="quizOptionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+          <!-- Diisi otomatis oleh JavaScript -->
+        </div>
+
+        <!-- Feedback & Tombol Lanjut -->
+        <div id="quizFeedbackBox" class="hidden rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <span id="quizFeedbackText" class="font-bold text-sm"></span>
+          <button onclick="nextQuizQuestion()"
+            class="shrink-0 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition">
+            Lanjut ➔
+          </button>
+        </div>
+      </div>
+
+      <!-- Tampilan Hasil Akhir Kuis -->
+      <div id="quizResultView" class="hidden bg-white rounded-[32px] p-6 sm:p-8 shadow-xl shadow-indigo-100/60 border border-indigo-100 max-w-xl mx-auto text-center">
+        <div id="quizResultEmoji" class="text-6xl mb-3">🏆</div>
+        <h3 class="font-display text-2xl sm:text-3xl font-bold text-slate-800 mb-1">Kuis Selesai!</h3>
+        <p id="quizResultSummary" class="text-sm text-slate-500 mb-6"></p>
+
+        <div class="grid grid-cols-3 gap-3 mb-6">
+          <div class="bg-indigo-50 rounded-2xl p-3.5">
+            <div class="text-[11px] font-bold text-indigo-400">SKOR</div>
+            <div id="resFinalScore" class="font-display text-2xl font-bold text-indigo-700">0</div>
+          </div>
+          <div class="bg-emerald-50 rounded-2xl p-3.5">
+            <div class="text-[11px] font-bold text-emerald-500">BENAR</div>
+            <div id="resCorrectCount" class="font-display text-2xl font-bold text-emerald-700">0/10</div>
+          </div>
+          <div class="bg-amber-50 rounded-2xl p-3.5">
+            <div class="text-[11px] font-bold text-amber-500">AKURASI</div>
+            <div id="resAccuracy" class="font-display text-2xl font-bold text-amber-700">0%</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-3">
+          <button onclick="showQuizStart()"
+            class="px-6 py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:opacity-95 text-white font-bold text-sm shadow-md transition">
+            🔄 Main Lagi
+          </button>
+          <button onclick="switchTab('kamus')"
+            class="px-6 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+            📖 Kembali ke Kamus
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- FOOTER UNGU-EMAS SESUAI SCREENSHOT                                      -->
+  <!-- ======================================================================= -->
+  <footer class="relative z-10 mt-auto px-3 sm:px-6 pt-4">
+    <div class="max-w-6xl mx-auto bg-gradient-to-r from-indigo-950 via-purple-900 to-indigo-950 border-t-4 border-amber-400 rounded-t-[28px] px-5 py-5 text-center shadow-lg">
+      <p class="font-display text-amber-300 font-bold text-sm sm:text-base tracking-wide">
+        ide dan konsep oleh: Zainal Abidin, S.Pd @ 2026
+      </p>
+      <p class="text-indigo-200 text-xs sm:text-sm mt-1">
+        Belajar Bahasa Inggris Jadi Mudah, Ceria, dan Menyenangkan!
+      </p>
+    </div>
+  </footer>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 1: DETAIL CONTOH KALIMAT & AI PRONUNCIATION COACH                 -->
+  <!-- ======================================================================= -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event, 'detailModal')">
+    <div class="modal-animate bg-white rounded-[28px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border-2 border-indigo-100 relative">
+      <button onclick="closeModal('detailModal')" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+
+      <!-- Header Kata -->
+      <div class="flex items-center gap-4 mb-5 pr-8">
+        <div id="modalEmoji" class="w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-3xl shrink-0">📘</div>
+        <div class="min-w-0">
+          <span id="modalCategory" class="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold mb-1">Kategori</span>
+          <h3 id="modalWordEn" class="font-display text-2xl sm:text-3xl font-bold text-slate-800 leading-tight">Word</h3>
+          <div class="flex flex-wrap items-center gap-2 mt-0.5">
+            <span id="modalIpa" class="text-xs sm:text-sm text-slate-400 font-medium">/word/</span>
+            <span class="text-slate-300">•</span>
+            <span id="modalWordId" class="text-sm sm:text-base font-extrabold text-indigo-600">Arti</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tombol Dengar Kata -->
+      <button onclick="speakCurrentModalWord()"
+        class="w-full py-2.5 px-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-sm flex items-center justify-center gap-2 mb-4 transition">
+        <span>🔊</span>
+        <span>Dengar Pelafalan Kata</span>
+      </button>
+
+      <!-- Kotak Contoh Kalimat -->
+      <div class="bg-indigo-50/60 border border-indigo-100 rounded-2xl p-4 mb-4">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-extrabold text-indigo-700 uppercase tracking-wider">📖 Contoh Kalimat</span>
+          <button onclick="speakCurrentModalExample()"
+            class="px-3 py-1 rounded-xl bg-white hover:bg-indigo-100 text-indigo-700 text-xs font-bold shadow-sm transition">
+            🔊 Dengar Kalimat
+          </button>
+        </div>
+        <p id="modalExEn" class="text-sm sm:text-base font-bold text-slate-800 leading-relaxed"></p>
+        <p id="modalExId" class="text-xs sm:text-sm text-slate-600 mt-1.5 italic"></p>
+      </div>
+
+      <!-- Sinonim & Tips -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-100">
+          <div class="text-[11px] font-extrabold text-slate-400 uppercase mb-1">🔗 Sinonim</div>
+          <div id="modalSyn" class="text-xs sm:text-sm font-bold text-slate-700">-</div>
+        </div>
+        <div class="bg-amber-50/70 rounded-2xl p-3.5 border border-amber-100">
+          <div class="text-[11px] font-extrabold text-amber-600 uppercase mb-1">💡 Tips Belajar</div>
+          <div id="modalTip" class="text-xs sm:text-sm text-slate-700 leading-snug">-</div>
+        </div>
+      </div>
+
+      <!-- AI Pronunciation Coach -->
+      <div class="bg-gradient-to-r from-pink-50 to-purple-50 border border-pink-100 rounded-2xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-extrabold text-pink-600">🎙️ AI Pronunciation Coach</div>
+            <p class="text-xs text-slate-600 mt-0.5">Ucapkan kata <b id="coachTargetWord" class="text-slate-800">Word</b> dengan jelas.</p>
+          </div>
+          <button id="coachMicBtn" onclick="startPronunciationCoach()"
+            class="px-4 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-500 hover:opacity-95 text-white font-bold text-xs shadow-sm transition">
+            🎤 Latih Suara
+          </button>
+        </div>
+        <div id="coachResultBox" class="hidden mt-3 p-3 rounded-xl text-xs font-semibold"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 2: PENGATURAN SUARA REALISTIS & AKSEN                             -->
+  <!-- ======================================================================= -->
+  <div id="voiceModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event, 'voiceModal')">
+    <div class="modal-animate bg-white rounded-[28px] max-w-md w-full p-6 shadow-2xl border-2 border-emerald-100 relative">
+      <button onclick="closeModal('voiceModal')" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+
+      <div class="flex items-center gap-3 mb-5">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center text-2xl shadow-md shadow-emerald-200">🔊</div>
+        <div>
+          <h3 class="font-display text-xl font-bold text-slate-800">Pengaturan Suara AI</h3>
+          <p class="text-xs text-slate-500">Pilih aksen & kecepatan pelafalan Bahasa Inggris</p>
+        </div>
+      </div>
+
+      <!-- Pilihan Aksen -->
+      <div class="mb-4">
+        <label for="accentSelect" class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-2">
+          Aksen Bahasa Inggris
+        </label>
+        <select id="accentSelect" onchange="saveVoiceSettings()"
+          class="w-full p-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-slate-800 font-bold text-sm focus:border-emerald-400 focus:outline-none">
+          <option value="en-US">🇺🇸 American English (US)</option>
+          <option value="en-GB">🇬🇧 British English (UK)</option>
+          <option value="en-AU">🇦🇺 Australian English (AU)</option>
+        </select>
+      </div>
+
+      <!-- Pilihan Kecepatan Bicara -->
+      <div class="mb-5">
+        <div class="block text-xs font-extrabold text-slate-500 uppercase tracking-wider mb-2">
+          Kecepatan Pelafalan
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="rate07" onclick="setSpeechRate(0.7)"
+            class="rate-btn py-2.5 rounded-xl border-2 border-slate-200 font-bold text-xs text-slate-600">
+            🐢 Lambat
+          </button>
+          <button id="rate095" onclick="setSpeechRate(0.95)"
+            class="rate-btn py-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 font-bold text-xs text-emerald-700">
+            ⚡ Normal
+          </button>
+          <button id="rate118" onclick="setSpeechRate(1.18)"
+            class="rate-btn py-2.5 rounded-xl border-2 border-slate-200 font-bold text-xs text-slate-600">
+            🚀 Cepat
+          </button>
+        </div>
+      </div>
+
+      <!-- Tombol Tes Suara -->
+      <button onclick="speakText('Hello! Welcome to English Dictionary AI. Let us learn English together!', 'en', this)"
+        class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:opacity-95 text-white font-bold text-sm shadow-md transition">
+        🎧 Tes Suara Sekarang
+      </button>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 3: PROFIL PENGEMBANG APLIKASI (SESUAI DESAIN SCREENSHOT + PIN)    -->
+  <!-- ======================================================================= -->
+  <div id="profileModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5" onclick="closeModalOnBackdrop(event, 'profileModal')">
+    <div class="modal-animate dev-dotted-bg w-full max-w-5xl max-h-[92vh] overflow-y-auto rounded-[28px] p-4 sm:p-6 border border-indigo-400/25 shadow-2xl text-white relative">
+
+      <!-- Bar Header Atas Profil Pengembang -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-[#1e1e54]/90 border border-indigo-400/25 rounded-2xl px-4 py-3 mb-5">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center shadow-md shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path stroke-linecap="round" d="M7 15h4M7 11h10" />
+            </svg>
+          </div>
+          <h3 class="font-display text-sm sm:text-base font-bold tracking-wider text-cyan-300 uppercase">
+            PROFIL PENGEMBANG APLIKASI
+          </h3>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span id="devAppBadge" class="px-3.5 py-1.5 rounded-full bg-[#15153f] border border-indigo-400/30 text-xs font-semibold text-indigo-200">
+            English Dictionary AI • 2026
+          </span>
+          <button onclick="closeModal('profileModal')" title="Tutup Profil"
+            class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-indigo-100 font-bold flex items-center justify-center transition">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Grid Utama 2 Kolom -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+
+        <!-- KOLOM KIRI: Foto Profil Lingkaran & Kartu Instansi Pendidikan -->
+        <div class="lg:col-span-4 flex flex-col items-center justify-center py-2">
+          <!-- Foto Profil dengan Ring Gradasi Biru-Ungu + Lencana Centang Hijau -->
+          <div class="relative mb-6">
+            <div class="w-48 h-48 sm:w-56 sm:h-56 rounded-full p-1.5 bg-gradient-to-tr from-cyan-400 via-blue-500 to-purple-500 shadow-[0_0_35px_rgba(56,189,248,0.3)]">
+              <div class="w-full h-full rounded-full overflow-hidden bg-slate-100">
+                <img id="devPhotoImg" src="" alt="Foto Profil Pengembang"
+                  onerror="this.src='https://placehold.co/300x300/e0e7ff/3730a3?text=Foto+Profil'"
+                  class="w-full h-full object-cover" />
+              </div>
+            </div>
+            <!-- Lencana Verified Hijau -->
+            <div class="absolute bottom-2 right-2 w-10 h-10 rounded-full bg-emerald-500 border-4 border-[#131342] flex items-center justify-center text-white shadow-lg">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- Kartu Instansi Pendidikan + Logo Sekolah -->
+          <div class="w-full max-w-xs bg-[#212158]/90 border border-indigo-400/25 rounded-2xl p-3.5 flex items-center gap-3.5 shadow-lg">
+            <div class="w-12 h-12 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+              <img id="devSchoolLogoImg" src="" alt="Logo Sekolah"
+                onerror="this.src='https://placehold.co/100x100/eff6ff/1d4ed8?text=LOGO'"
+                class="w-full h-full object-contain" />
+            </div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold tracking-wider text-cyan-300 uppercase">
+                INSTANSI PENDIDIKAN
+              </div>
+              <div id="devInstitutionLeft" class="text-sm font-bold text-white truncate">
+                Instansi Pendidikan Indonesia
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KOLOM KANAN: Kartu Biodata & Kartu Ganti Tautan Foto/Logo Berproteksi PIN -->
+        <div class="lg:col-span-8 space-y-4">
+
+          <!-- Kartu Biodata Pengembang -->
+          <div class="bg-[#23235a]/90 border border-indigo-400/25 rounded-3xl p-5 sm:p-6 shadow-xl">
+            <span id="devRoleBadge" class="inline-block px-3.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 text-xs font-bold mb-3">
+              Guru Bahasa Inggris & Pengembang Media
+            </span>
+
+            <h2 id="devName" class="font-display text-2xl sm:text-4xl font-bold text-white leading-tight">
+              Zainal Abidin, S.Pd.
+            </h2>
+            <p id="devSubline" class="text-sm text-indigo-200/85 mt-1 mb-5">
+              Instansi Pendidikan • Indonesia
+            </p>
+
+            <!-- Kotak Tagline Inovasi -->
+            <div class="rounded-2xl p-4 mb-5 bg-gradient-to-r from-cyan-900/50 via-indigo-900/60 to-purple-900/60 border border-indigo-400/30">
+              <div class="text-[10px] font-extrabold tracking-widest text-cyan-300 uppercase mb-1">
+                TAGLINE INOVASI
+              </div>
+              <p id="devTagline" class="text-sm sm:text-base font-bold italic text-amber-300">
+                "Inovasi Digital untuk Kemajuan Pendidikan Indonesia."
+              </p>
+            </div>
+
+            <!-- 4 Kartu Info Detail -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="bg-[#16163f]/90 border border-indigo-400/20 rounded-2xl p-3.5 flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-cyan-500/15 text-cyan-300 flex items-center justify-center shrink-0 text-lg">🏫</div>
+                <div class="min-w-0">
+                  <div class="text-[11px] text-indigo-300/80">Unit Kerja</div>
+                  <div id="devUnitKerja" class="text-xs sm:text-sm font-bold text-white truncate">Instansi Pendidikan Indonesia</div>
+                </div>
+              </div>
+
+              <div class="bg-[#16163f]/90 border border-indigo-400/20 rounded-2xl p-3.5 flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-purple-500/15 text-purple-300 flex items-center justify-center shrink-0 text-lg">📍</div>
+                <div class="min-w-0">
+                  <div class="text-[11px] text-indigo-300/80">Wilayah</div>
+                  <div id="devWilayah" class="text-xs sm:text-sm font-bold text-white truncate">Indonesia</div>
+                </div>
+              </div>
+
+              <div class="bg-[#16163f]/90 border border-indigo-400/20 rounded-2xl p-3.5 flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-300 flex items-center justify-center shrink-0 text-lg">📚</div>
+                <div class="min-w-0">
+                  <div class="text-[11px] text-indigo-300/80">Bidang Studi</div>
+                  <div id="devBidangStudi" class="text-xs sm:text-sm font-bold text-white truncate">Bahasa Inggris • Kurikulum Merdeka</div>
+                </div>
+              </div>
+
+              <div class="bg-[#16163f]/90 border border-indigo-400/20 rounded-2xl p-3.5 flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-300 flex items-center justify-center shrink-0 text-lg">📅</div>
+                <div class="min-w-0">
+                  <div class="text-[11px] text-indigo-300/80">Tahun Pengembangan</div>
+                  <div id="devTahun" class="text-xs sm:text-sm font-bold text-white truncate">2026</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kartu Ganti Tautan Foto Profil & Logo Sekolah (Hanya Terbuka dengan PIN) -->
+          <div class="bg-[#23235a]/90 border border-indigo-400/25 rounded-3xl p-4 sm:p-5 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+              <div class="flex items-center gap-2 text-cyan-300 text-xs sm:text-sm font-bold">
+                <span>🖼️</span>
+                <span>Ganti Tautan Foto Profil / Logo Sekolah (Pratinjau Langsung)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="openAddWordFromProfile()"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-indigo-100 text-xs font-bold transition">
+                  <span>➕</span><span>Tambah Kata</span>
+                </button>
+                <button onclick="closeModal('profileModal')"
+                  class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-md transition">
+                  <span>🏠</span><span>Beranda</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- GERBANG PIN (Tampil saat masih terkunci) -->
+            <div id="devPinGate" class="bg-[#15153f]/90 border border-indigo-400/25 rounded-2xl p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div class="flex items-center gap-2 text-xs text-indigo-200 flex-1">
+                <span class="text-base">🔒</span>
+                <span>Masukkan <b>PIN Pengembang</b> untuk membuka kotak ubah tautan foto profil &amp; logo sekolah.</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="devPinInput" type="password" inputmode="numeric" placeholder="Masukkan PIN..."
+                  onkeydown="if(event.key==='Enter') unlockDeveloperEditor()"
+                  class="w-full sm:w-36 px-3.5 py-2 rounded-xl bg-[#0e0e2c] border border-indigo-400/30 text-white text-xs sm:text-sm placeholder-indigo-300/50 focus:border-cyan-400 focus:outline-none" />
+                <button onclick="unlockDeveloperEditor()"
+                  class="shrink-0 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 hover:opacity-95 text-slate-950 font-extrabold text-xs sm:text-sm transition active:scale-95">
+                  🔓 Buka
+                </button>
+              </div>
+            </div>
+
+            <!-- AREA INPUT LINK FOTO & LOGO (Terbuka hanya setelah PIN benar) -->
+            <div id="devUrlEditor" class="hidden space-y-3">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- Input Link Foto Profil -->
+                <div class="flex items-center gap-2">
+                  <input id="devPhotoUrlInput" type="url" placeholder="Tempel URL foto profil Anda..."
+                    class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#141438] border border-indigo-400/25 text-white text-xs sm:text-sm placeholder-indigo-300/50 focus:border-cyan-400 focus:outline-none" />
+                  <button onclick="applyDeveloperPhoto()"
+                    class="shrink-0 px-4 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-extrabold text-xs sm:text-sm transition active:scale-95">
+                    Pasang
+                  </button>
+                </div>
+
+                <!-- Input Link Logo Sekolah -->
+                <div class="flex items-center gap-2">
+                  <input id="devLogoUrlInput" type="url" placeholder="Tempel URL logo sekolah..."
+                    class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[#141438] border border-indigo-400/25 text-white text-xs sm:text-sm placeholder-indigo-300/50 focus:border-purple-400 focus:outline-none" />
+                  <button onclick="applySchoolLogo()"
+                    class="shrink-0 px-4 py-2.5 rounded-xl bg-purple-500 hover:bg-purple-400 text-white font-extrabold text-xs sm:text-sm transition active:scale-95">
+                    Pasang
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <p class="text-[11px] text-indigo-200/75 leading-relaxed">
+                  Tip: Anda juga dapat menempelkan link foto permanen pada variabel
+                  <span class="text-amber-300 font-bold">DEVELOPER_PHOTO_URL</span> dan
+                  <span class="text-amber-300 font-bold">SCHOOL_LOGO_URL</span> di bagian atas kode JavaScript file
+                  <span class="text-cyan-300 font-semibold">Index.html</span> ini.
+                </p>
+                <button onclick="lockDeveloperEditor()"
+                  class="shrink-0 text-[11px] font-bold text-rose-300 hover:text-rose-200 bg-rose-500/15 px-3 py-1 rounded-lg border border-rose-400/25 transition">
+                  🔒 Kunci Kembali
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 3B: STATISTIK BELAJAR & TAMBAH KOSAKATA BARU                      -->
+  <!-- ======================================================================= -->
+  <div id="addWordModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event, 'addWordModal')">
+    <div class="modal-animate bg-white rounded-[28px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border-2 border-purple-100 relative">
+      <button onclick="closeModal('addWordModal')" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+
+      <div class="flex items-center gap-3 mb-5">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-pink-500 text-white flex items-center justify-center text-2xl">🎓</div>
+        <div>
+          <h3 class="font-display text-xl font-bold text-slate-800">Statistik & Tambah Kosakata</h3>
+          <p class="text-xs text-slate-500">Pantau progres belajarmu & perkaya kamus</p>
+        </div>
+      </div>
+
+      <!-- Statistik Ringkas -->
+      <div class="grid grid-cols-3 gap-2.5 mb-5 text-center">
+        <div class="bg-indigo-50 rounded-2xl p-3">
+          <div class="text-[11px] font-bold text-indigo-400">DIDENGAR</div>
+          <div id="statListened" class="font-display text-xl font-bold text-indigo-700">0</div>
+        </div>
+        <div class="bg-pink-50 rounded-2xl p-3">
+          <div class="text-[11px] font-bold text-pink-400">FAVORIT</div>
+          <div id="statFavorites" class="font-display text-xl font-bold text-pink-600">0</div>
+        </div>
+        <div class="bg-amber-50 rounded-2xl p-3">
+          <div class="text-[11px] font-bold text-amber-500">SKOR KUIS</div>
+          <div id="statBestQuiz" class="font-display text-xl font-bold text-amber-700">0</div>
+        </div>
+      </div>
+
+      <!-- Form Tambah Kata Baru -->
+      <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200">
+        <h4 class="font-display font-bold text-slate-800 text-base mb-3">➕ Tambah Kosakata Baru</h4>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+          <input id="newEn" type="text" placeholder="Kata Inggris (mis: Courage)" class="p-2.5 rounded-xl border border-slate-200 text-sm focus:border-indigo-400 focus:outline-none" />
+          <input id="newId" type="text" placeholder="Arti Indonesia (mis: Keberanian)" class="p-2.5 rounded-xl border border-slate-200 text-sm focus:border-indigo-400 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+          <select id="newCategory" class="p-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:border-indigo-400 focus:outline-none">
+            <option value="Sehari-hari">☀️ Sehari-hari</option>
+            <option value="Kata Kerja">🏃 Kata Kerja</option>
+            <option value="Kata Sifat">✨ Kata Sifat</option>
+            <option value="Sekolah & Profesi">🎓 Sekolah & Profesi</option>
+            <option value="Hewan">🐻 Hewan</option>
+            <option value="Buah & Makanan">🍎 Buah & Makanan</option>
+            <option value="Alam & Tempat">🌍 Alam & Tempat</option>
+            <option value="Keluarga">👨‍👩‍👧 Keluarga</option>
+            <option value="Teknologi">💻 Teknologi</option>
+          </select>
+          <input id="newEmoji" type="text" placeholder="Emoji (mis: 🦁)" value="✨" class="p-2.5 rounded-xl border border-slate-200 text-sm focus:border-indigo-400 focus:outline-none" />
+        </div>
+        <input id="newExEn" type="text" placeholder="Contoh kalimat Inggris (opsional)" class="w-full p-2.5 rounded-xl border border-slate-200 text-sm mb-2.5 focus:border-indigo-400 focus:outline-none" />
+        <button onclick="addCustomWord()"
+          class="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:opacity-95 text-white font-bold text-sm shadow-sm transition">
+          💾 Simpan ke Kamus
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 4: PANDUAN & TENTANG APLIKASI                                     -->
+  <!-- ======================================================================= -->
+  <div id="guideModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event, 'guideModal')">
+    <div class="modal-animate bg-white rounded-[28px] max-w-md w-full p-6 shadow-2xl border-2 border-sky-100 relative">
+      <button onclick="closeModal('guideModal')" class="absolute top-4 right-4 w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+
+      <div class="text-center mb-4">
+        <div class="text-4xl mb-2">👋</div>
+        <h3 class="font-display text-2xl font-bold title-gradient">Selamat Datang!</h3>
+        <p class="text-xs text-slate-500 mt-1">Smart English–Indonesian Dictionary & Voice Platform</p>
+      </div>
+
+      <ul class="space-y-2.5 text-sm text-slate-600 mb-5">
+        <li class="flex gap-2.5 items-start"><span class="text-lg">🔄</span><span><b>2 Arah Bahasa:</b> Ubah mode Inggris ➔ Indonesia atau Indonesia ➔ Inggris dengan 1 klik.</span></li>
+        <li class="flex gap-2.5 items-start"><span class="text-lg">🔊</span><span><b>Suara Realistis:</b> Klik tombol <b>Dengar</b> untuk pelafalan aksen US/UK/AU yang jernih.</span></li>
+        <li class="flex gap-2.5 items-start"><span class="text-lg">🎤</span><span><b>Voice Search & Coach:</b> Cari kata pakai suara atau latih pengucapanmu di menu <b>Contoh</b>.</span></li>
+        <li class="flex gap-2.5 items-start"><span class="text-lg">🎮</span><span><b>Kuis Seru:</b> Latih ingatan & listening melalui 3 mode permainan interaktif.</span></li>
+      </ul>
+
+      <button onclick="closeModal('guideModal')" class="w-full py-3 rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-bold text-sm shadow-md">
+        Mulai Belajar Sekarang! 🚀
+      </button>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFIKASI -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 text-white px-5 py-3 rounded-2xl text-sm font-bold shadow-xl transition-all"></div>
+
+  <!-- ======================================================================= -->
+  <!-- LOGIKA JAVASCRIPT APLIKASI                                              -->
+  <!-- ======================================================================= -->
+  <script>
+    // =========================================================================
+    // 0. KONFIGURASI PROFIL PENGEMBANG & PIN KEAMANAN (SILAKAN SESUAIKAN)
+    // =========================================================================
+    // PIN khusus untuk membuka kotak ubah link foto profil & logo sekolah:
+    const DEVELOPER_ADMIN_PIN = "2026za";
+
+    // Tempelkan link foto profil permanen Anda di sini (contoh: link Google Drive direct / ImgBB / GitHub):
+    const DEVELOPER_PHOTO_URL = "https://lh3.googleusercontent.com/d/1Tdg14mcPsiHvgiR7Zve9CjBHhfczrjtt";
+
+    // Tempelkan link logo sekolah permanen Anda di sini:
+    const SCHOOL_LOGO_URL = "https://lh3.googleusercontent.com/d/1xJc-LiTJQa32kQOWw4tiNwWmhJ8VsyWr";
+
+    // Biodata Pengembang Aplikasi (tampil pada Modal Profil Pengembang)
+    const DEVELOPER_PROFILE = {
+      appBadge: "English Dictionary AI • 2026",
+      role: "Guru Mata Pelajaran Bahasa Inggris",
+      name: "Zainal Abidin, S.Pd.",
+      institution: "Instansi Pendidikan Indonesia",
+      region: "Indonesia",
+      subject: "Bahasa Inggris • Kurikulum Merdeka",
+      year: "2026",
+      tagline: "Inovasi Digital untuk Kemajuan Pendidikan Indonesia."
+    };
+
+    // =========================================================================
+    // 1. DATABASE KOSAKATA PREMIUM (LENGKAP A–Z + SEMUA KATA DI SCREENSHOT)
+    // =========================================================================
+    const BASE_DICTIONARY = [
+      // --- HURUF A (Sesuai Screenshot + Detail Lengkap) ---
+      { en: "Abandon", ipa: "/əˈbæn.dən/", id: "Meninggalkan", category: "Kata Kerja", emoji: "🚶", exEn: "Never abandon your dreams when things get hard.", exId: "Jangan pernah meninggalkan mimpimu saat keadaan menjadi sulit.", syn: "Leave, Desert, Give up", tip: "Digunakan untuk meninggalkan tempat, orang, atau rencana secara permanen." },
+      { en: "Ability", ipa: "/əˈbɪl.ə.ti/", id: "Kemampuan", category: "Sekolah & Profesi", emoji: "💡", exEn: "She has the ability to speak three languages fluently.", exId: "Dia memiliki kemampuan berbicara tiga bahasa dengan lancar.", syn: "Skill, Capability, Talent", tip: "Sering diikuti 'to + Verb 1' (ability to learn)." },
+      { en: "Able", ipa: "/ˈeɪ.bəl/", id: "Mampu / Bisa", category: "Kata Sifat", emoji: "💪", exEn: "Are you able to solve this math puzzle?", exId: "Apakah kamu mampu memecahkan teka-teki matematika ini?", syn: "Capable, Competent", tip: "Gunakan pola 'be able to + Verb 1' sebagai padanan 'can'." },
+      { en: "About", ipa: "/əˈbaʊt/", id: "Tentang / Sekitar", category: "Sehari-hari", emoji: "💬", exEn: "Tell me more about your school project.", exId: "Ceritakan lebih banyak tentang proyek sekolahmu.", syn: "Regarding, Approximately", tip: "Bisa berarti 'tentang' (topik) atau 'sekitar' (perkiraan angka)." },
+      { en: "Above", ipa: "/əˈbʌv/", id: "Di Atas", category: "Sehari-hari", emoji: "⬆️", exEn: "The stars shine brightly above the mountains.", exId: "Bintang-bintang bersinar terang di atas pegunungan.", syn: "Over, Higher than", tip: "Menunjukkan posisi lebih tinggi tanpa menyentuh permukaan." },
+      { en: "Abroad", ipa: "/əˈbrɔːd/", id: "Luar Negeri", category: "Sehari-hari", emoji: "🌍", exEn: "He plans to study abroad next year.", exId: "Dia berencana belajar ke luar negeri tahun depan.", syn: "Overseas, Internationally", tip: "Tidak perlu memakai kata 'to' sebelum abroad (go abroad, bukan go to abroad)." },
+      { en: "Absent", ipa: "/ˈæb.sənt/", id: "Tidak Hadir / Absen", category: "Sekolah & Profesi", emoji: "📋", exEn: "Rina was absent from class because she had a fever.", exId: "Rina tidak hadir di kelas karena dia sedang demam.", syn: "Missing, Away", tip: "Pasangkan dengan preposisi 'from' (absent from school)." },
+      { en: "Absolute", ipa: "/ˈæb.sə.luːt/", id: "Mutlak / Sepenuhnya", category: "Kata Sifat", emoji: "💯", exEn: "We have absolute confidence in our team.", exId: "Kami memiliki kepercayaan mutlak pada tim kami.", syn: "Complete, Total, Pure", tip: "Menekankan sesuatu yang 100% penuh tanpa keraguan." },
+      { en: "Absorb", ipa: "/əbˈzɔːrb/", id: "Menyerap", category: "Kata Kerja", emoji: "🧽", exEn: "Plants absorb sunlight to make their food.", exId: "Tumbuhan menyerap sinar matahari untuk membuat makanannya.", syn: "Soak up, Take in", tip: "Bisa dipakai untuk cairan, cahaya, maupun menyerap ilmu pengetahuan." },
+      { en: "Abstract", ipa: "/ˈæb.strækt/", id: "Abstrak", category: "Sekolah & Profesi", emoji: "🎨", exEn: "Freedom and love are abstract concepts.", exId: "Kebebasan dan cinta adalah konsep yang abstrak.", syn: "Theoretical, Conceptual", tip: "Lawan katanya adalah 'concrete' (nyata/konkret)." },
+      { en: "Abundant", ipa: "/əˈbʌn.dənt/", id: "Melimpah", category: "Kata Sifat", emoji: "🌾", exEn: "Indonesia has abundant natural resources.", exId: "Indonesia memiliki sumber daya alam yang melimpah.", syn: "Plentiful, Rich, Ample", tip: "Cocok untuk mendeskripsikan kekayaan alam atau hasil panen." },
+      { en: "Academic", ipa: "/ˌæk.əˈdem.ɪk/", id: "Akademik", category: "Sekolah & Profesi", emoji: "🎓", exEn: "Her academic performance improved rapidly this semester.", exId: "Prestasi akademiknya meningkat pesat semester ini.", syn: "Educational, Scholarly", tip: "Berkaitan dengan sekolah, kampus, dan kegiatan belajar mengajar." },
+      { en: "Accept", ipa: "/əkˈsept/", id: "Menerima", category: "Kata Kerja", emoji: "🤝", exEn: "I gladly accept your kind invitation.", exId: "Saya dengan senang hati menerima undangan baikmu.", syn: "Receive, Agree to", tip: "Jangan tertukar dengan 'except' (kecuali) yang pengucapannya mirip." },
+      { en: "Access", ipa: "/ˈæk.ses/", id: "Akses / Jalan Masuk", category: "Sehari-hari", emoji: "🔑", exEn: "Students have free access to the digital library.", exId: "Siswa memiliki akses gratis ke perpustakaan digital.", syn: "Entry, Admission", tip: "Bisa berfungsi sebagai kata benda maupun kata kerja." },
+      { en: "Accident", ipa: "/ˈæk.sɪ.dənt/", id: "Kecelakaan", category: "Sehari-hari", emoji: "🚑", exEn: "Drive carefully to avoid any traffic accident.", exId: "Berkendaralah dengan hati-hati untuk menghindari kecelakaan lalu lintas.", syn: "Crash, Mishap", tip: "Frasa 'by accident' berarti 'secara tidak sengaja'." },
+      { en: "Accompany", ipa: "/əˈkʌm.pə.ni/", id: "Menemani", category: "Kata Kerja", emoji: "🧑‍🤝‍🧑", exEn: "My mother will accompany me to the competition.", exId: "Ibuku akan menemaniku ke perlombaan.", syn: "Escort, Join, Go with", tip: "Bentuk lampaunya adalah 'accompanied'." },
+      { en: "Accomplish", ipa: "/əˈkɑːm.plɪʃ/", id: "Menyelesaikan / Mencapai", category: "Kata Kerja", emoji: "🏆", exEn: "Together we can accomplish great things.", exId: "Bersama-sama kita bisa mencapai hal-hal hebat.", syn: "Achieve, Complete, Fulfill", tip: "Menekankan keberhasilan menyelesaikan tugas yang menantang." },
+      { en: "Account", ipa: "/əˈkaʊnt/", id: "Akun / Rekening", category: "Sehari-hari", emoji: "💳", exEn: "Please keep your account password secret.", exId: "Mohon jaga kerahasiaan kata sandi akunmu.", syn: "Profile, Record", tip: "Dipakai untuk akun media sosial maupun rekening bank." },
+      { en: "Accurate", ipa: "/ˈæk.jər.ət/", id: "Akurat / Tepat", category: "Kata Sifat", emoji: "🎯", exEn: "Always check your data to make sure it is accurate.", exId: "Selalu periksa datamu agar dipastikan akurat.", syn: "Exact, Precise, Correct", tip: "Lawan katanya adalah 'inaccurate' (tidak akurat)." },
+      { en: "Accuse", ipa: "/əˈkjuːz/", id: "Menuduh", category: "Kata Kerja", emoji: "👉", exEn: "Do not accuse someone without clear proof.", exId: "Jangan menuduh seseorang tanpa bukti yang jelas.", syn: "Blame, Charge", tip: "Gunakan pola 'accuse + someone + of + something'." },
+      { en: "Achieve", ipa: "/əˈtʃiːv/", id: "Meraih / Mencapai", category: "Kata Kerja", emoji: "🥇", exEn: "Work hard every day to achieve your goals.", exId: "Bekerja keraslah setiap hari untuk meraih tujuanmu.", syn: "Attain, Reach, Accomplish", tip: "Kata bendanya adalah 'achievement'." },
+      { en: "Achievement", ipa: "/əˈtʃiːv.mənt/", id: "Prestasi / Pencapaian", category: "Sekolah & Profesi", emoji: "🏅", exEn: "Winning the science olympiad is a proud achievement.", exId: "Memenangkan olimpiade sains adalah prestasi yang membanggakan.", syn: "Success, Accomplishment", tip: "Sering dipasangkan dengan kata 'proud' atau 'great'." },
+      { en: "Acid", ipa: "/ˈæs.ɪd/", id: "Asam (Kimia)", category: "Sekolah & Profesi", emoji: "🧪", exEn: "Lemon juice contains natural citric acid.", exId: "Air perasan lemon mengandung asam sitrat alami.", syn: "Sour, Tart", tip: "Sering muncul dalam pelajaran IPA / Kimia." },
+      { en: "Acknowledge", ipa: "/əkˈnɑː.lɪdʒ/", id: "Mengakui", category: "Kata Kerja", emoji: "✅", exEn: "It takes courage to acknowledge our mistakes.", exId: "Butuh keberanian untuk mengakui kesalahan kita.", syn: "Admit, Recognize, Accept", tip: "Huruf 'k' setelah 'c' membantu bunyi /k/, sedangkan 'dge' dibaca /dʒ/." },
+      { en: "Acquire", ipa: "/əˈkwaɪər/", id: "Memperoleh", category: "Kata Kerja", emoji: "📦", exEn: "Reading books helps you acquire new knowledge.", exId: "Membaca buku membantumu memperoleh pengetahuan baru.", syn: "Obtain, Gain, Get", tip: "Lebih formal dibandingkan 'get'." },
+      { en: "Across", ipa: "/əˈkrɔːs/", id: "Di Seberang / Melintasi", category: "Sehari-hari", emoji: "🌉", exEn: "The bookstore is right across the street.", exId: "Toko buku itu berada tepat di seberang jalan.", syn: "Over, Opposite", tip: "Menunjukkan pergerakan dari satu sisi ke sisi lainnya." },
+      { en: "Act", ipa: "/ækt/", id: "Bertindak / Berperan", category: "Kata Kerja", emoji: "🎭", exEn: "We must act quickly to protect the environment.", exId: "Kita harus bertindak cepat untuk melindungi lingkungan.", syn: "Perform, Behave, Move", tip: "Juga digunakan untuk berakting di film atau teater." },
+      { en: "Action", ipa: "/ˈæk.ʃən/", id: "Tindakan / Aksi", category: "Sehari-hari", emoji: "⚡", exEn: "Small positive actions can create big changes.", exId: "Tindakan positif yang kecil dapat menciptakan perubahan besar.", syn: "Deed, Activity, Step", tip: "Peribahasa populer: 'Actions speak louder than words'." },
+      { en: "Active", ipa: "/ˈæk.tɪv/", id: "Aktif / Giat", category: "Kata Sifat", emoji: "🏃", exEn: "Staying active every morning keeps your body healthy.", exId: "Tetap aktif setiap pagi menjaga tubuhmu tetap sehat.", syn: "Energetic, Lively, Dynamic", tip: "Lawan katanya adalah 'passive' atau 'inactive'." },
+      { en: "Activity", ipa: "/ækˈtɪv.ə.ti/", id: "Aktivitas / Kegiatan", category: "Sehari-hari", emoji: "📋", exEn: "What is your favorite weekend activity?", exId: "Apa aktivitas akhir pekan favoritmu?", syn: "Action, Event, Hobby", tip: "Bentuk jamaknya adalah 'activities'." },
+      { en: "Actor", ipa: "/ˈæk.tər/", id: "Aktor", category: "Sekolah & Profesi", emoji: "🎬", exEn: "The actor practiced his lines for hours.", exId: "Aktor itu berlatih dialognya selama berjam-jam.", syn: "Performer, Star", tip: "Sebutan untuk pemeran film/teater (umumnya pria)." },
+      { en: "Actress", ipa: "/ˈæk.trəs/", id: "Aktris", category: "Sekolah & Profesi", emoji: "🎭", exEn: "The young actress won a prestigious film award.", exId: "Aktris muda itu memenangkan penghargaan film bergengsi.", syn: "Performer, Leading lady", tip: "Sebutan khusus untuk pemeran wanita." },
+      { en: "Actual", ipa: "/ˈæk.tʃu.əl/", id: "Sebenarnya / Nyata", category: "Kata Sifat", emoji: "📌", exEn: "The actual price was lower than we expected.", exId: "Harga sebenarnya lebih rendah dari yang kami perkirakan.", syn: "Real, True, Genuine", tip: "Jangan tertukar dengan kata 'aktual' (terkini) di Bahasa Indonesia; dalam Inggris artinya 'nyata/sebenarnya'." },
+      { en: "Adapt", ipa: "/əˈdæpt/", id: "Beradaptasi", category: "Kata Kerja", emoji: "🦎", exEn: "Chameleons adapt quickly to their surroundings.", exId: "Bunglon beradaptasi dengan cepat terhadap lingkungannya.", syn: "Adjust, Acclimate", tip: "Sering diikuti 'to' (adapt to a new environment)." },
+      { en: "Add", ipa: "/æd/", id: "Menambahkan / Menjumlahkan", category: "Kata Kerja", emoji: "➕", exEn: "Add a pinch of salt to make the soup tastier.", exId: "Tambahkan sejumput garam agar supnya lebih lezat.", syn: "Include, Sum, Combine", tip: "Digunakan baik di dapur maupun dalam matematika." },
+      { en: "Addition", ipa: "/əˈdɪʃ.ən/", id: "Penjumlahan / Tambahan", category: "Sekolah & Profesi", emoji: "➕", exEn: "In addition to English, she also learns Arabic.", exId: "Sebagai tambahan selain Bahasa Inggris, dia juga belajar Bahasa Arab.", syn: "Sum, Extra, Bonus", tip: "Frasa 'in addition' sangat berguna untuk menulis esai." },
+      { en: "Address", ipa: "/əˈdres/", id: "Alamat", category: "Sehari-hari", emoji: "🏠", exEn: "Please write your home address clearly.", exId: "Tolong tulis alamat rumahmu dengan jelas.", syn: "Location, Residence", tip: "Sebagai kata kerja, 'address' juga berarti 'membahas/menangani masalah'." },
+      { en: "Adequate", ipa: "/ˈæd.ə.kwət/", id: "Memadai / Cukup", category: "Kata Sifat", emoji: "👌", exEn: "Make sure you get adequate sleep every night.", exId: "Pastikan kamu mendapatkan tidur yang cukup setiap malam.", syn: "Sufficient, Enough", tip: "Lawan katanya adalah 'inadequate'." },
+      { en: "Adjust", ipa: "/əˈdʒʌst/", id: "Menyesuaikan", category: "Kata Kerja", emoji: "🎛️", exEn: "You can adjust the voice speed in the settings menu.", exId: "Kamu bisa menyesuaikan kecepatan suara di menu pengaturan.", syn: "Modify, Tune, Adapt", tip: "Sangat umum dipakai untuk pengaturan alat dan teknologi." },
+      { en: "Administration", ipa: "/ədˌmɪn.əˈstreɪ.ʃən/", id: "Administrasi", category: "Sekolah & Profesi", emoji: "🗂️", exEn: "Please submit the form to the school administration office.", exId: "Silakan serahkan formulirnya ke kantor administrasi sekolah.", syn: "Management, Governance", tip: "Sering disingkat menjadi 'admin' dalam percakapan sehari-hari." },
+      { en: "Admire", ipa: "/ədˈmaɪər/", id: "Mengagumi", category: "Kata Kerja", emoji: "🤩", exEn: "I really admire my teacher's patience and dedication.", exId: "Saya sangat mengagumi kesabaran dan dedikasi guru saya.", syn: "Respect, Appreciate, Praise", tip: "Gunakan untuk mengekspresikan rasa kagum yang tulus." },
+      { en: "Admit", ipa: "/ədˈmɪt/", id: "Mengakui / Mengizinkan Masuk", category: "Kata Kerja", emoji: "🚪", exEn: "He was brave enough to admit his error.", exId: "Dia cukup berani untuk mengakui kesalahannya.", syn: "Confess, Acknowledge, Allow", tip: "Bentuk lampaunya menggandakan huruf t: 'admitted'." },
+      { en: "Adopt", ipa: "/əˈdɒpt/", id: "Mengadopsi", category: "Kata Kerja", emoji: "🏡", exEn: "They decided to adopt a cute stray kitten.", exId: "Mereka memutuskan untuk mengadopsi anak kucing liar yang lucu.", syn: "Embrace, Take in, Follow", tip: "Bisa berarti mengadopsi anak/hewan atau menerapkan metode baru." },
+      { en: "Adult", ipa: "/ˈæd.ʌlt/", id: "Orang Dewasa", category: "Keluarga", emoji: "🧑", exEn: "Children must be accompanied by an adult.", exId: "Anak-anak harus didampingi oleh orang dewasa.", syn: "Grown-up, Mature", tip: "Bisa dipakai sebagai kata benda maupun kata sifat." },
+      { en: "Advance", ipa: "/ədˈvæns/", id: "Maju / Kemajuan", category: "Kata Kerja", emoji: "⏩", exEn: "Technology continues to advance every single year.", exId: "Teknologi terus maju setiap tahunnya.", syn: "Progress, Move forward", tip: "Frasa 'in advance' berarti 'sebelumnya / di muka'." },
+      { en: "Advantage", ipa: "/ədˈvæn.tɪdʒ/", id: "Keuntungan / Kelebihan", category: "Sehari-hari", emoji: "📈", exEn: "Mastering English gives you a big advantage in your career.", exId: "Menguasai Bahasa Inggris memberimu keuntungan besar dalam kariermu.", syn: "Benefit, Edge, Profit", tip: "Lawan katanya adalah 'disadvantage'." },
+      { en: "Adventure", ipa: "/ədˈven.tʃər/", id: "Petualangan", category: "Sehari-hari", emoji: "🧭", exEn: "Exploring the rainforest was an unforgettable adventure.", exId: "Menjelajahi hutan hujan adalah petualangan yang tak terlupakan.", syn: "Journey, Quest, Expedition", tip: "Kata sifatnya adalah 'adventurous' (suka berpetualang)." },
+      { en: "Advertise", ipa: "/ˈæd.vər.taɪz/", id: "Mengiklankan", category: "Kata Kerja", emoji: "📣", exEn: "Small businesses advertise their products on social media.", exId: "Usaha kecil mengiklankan produk mereka di media sosial.", syn: "Promote, Publicize", tip: "Kata bendanya adalah 'advertisement' (iklan), sering disingkat 'ad'." },
+
+      // --- HURUF B ---
+      { en: "Balance", ipa: "/ˈbæl.əns/", id: "Keseimbangan", category: "Sehari-hari", emoji: "⚖️", exEn: "Keep a healthy balance between study and rest.", exId: "Jaga keseimbangan yang sehat antara belajar dan istirahat.", syn: "Harmony, Stability", tip: "Juga berarti 'saldo' dalam konteks perbankan." },
+      { en: "Banana", ipa: "/bəˈnæn.ə/", id: "Pisang", category: "Buah & Makanan", emoji: "🍌", exEn: "A banana is a great source of energy before sports.", exId: "Pisang adalah sumber energi yang bagus sebelum berolahraga.", syn: "Plantain", tip: "Tekanan suara jatuh pada suku kata kedua: ba-NA-na." },
+      { en: "Bear", ipa: "/ber/", id: "Beruang", category: "Hewan", emoji: "🐻", exEn: "The brown bear caught a fish in the river.", exId: "Beruang cokelat itu menangkap seekor ikan di sungai.", syn: "Grizzly", tip: "Sebagai kata kerja, 'bear' juga berarti 'menanggung/bertahan'." },
+      { en: "Beautiful", ipa: "/ˈbjuː.tɪ.fəl/", id: "Indah / Cantik", category: "Kata Sifat", emoji: "🌸", exEn: "Lake Toba has a truly beautiful view.", exId: "Danau Toba memiliki pemandangan yang sungguh indah.", syn: "Gorgeous, Lovely, Pretty", tip: "Perhatikan ejaannya: B-E-A-U-T-I-F-U-L." },
+      { en: "Believe", ipa: "/bɪˈliːv/", id: "Percaya", category: "Kata Kerja", emoji: "🌟", exEn: "Always believe in your own potential.", exId: "Selalu percaya pada potensimu sendiri.", syn: "Trust, Have faith", tip: "Ingat aturan ejaan 'i before e' pada kata believe." },
+      { en: "Brother", ipa: "/ˈbrʌð.ər/", id: "Saudara Laki-laki", category: "Keluarga", emoji: "👦", exEn: "My older brother helps me practice English every evening.", exId: "Kakak laki-lakiku membantuku berlatih Bahasa Inggris setiap sore.", syn: "Sibling", tip: "Gunakan 'older brother' (kakak) atau 'younger brother' (adik)." },
+
+      // --- HURUF C ---
+      { en: "Cat", ipa: "/kæt/", id: "Kucing", category: "Hewan", emoji: "🐱", exEn: "My little cat loves sleeping on the sofa.", exId: "Kucing kecilku suka tidur di atas sofa.", syn: "Feline, Kitty", tip: "Anak kucing disebut 'kitten'." },
+      { en: "Celebrate", ipa: "/ˈsel.ə.breɪt/", id: "Merayakan", category: "Kata Kerja", emoji: "🎉", exEn: "Let's celebrate our graduation together!", exId: "Ayo rayakan kelulusan kita bersama-sama!", syn: "Commemorate, Rejoice", tip: "Kata bendanya adalah 'celebration'." },
+      { en: "Classroom", ipa: "/ˈklæs.ruːm/", id: "Ruang Kelas", category: "Sekolah & Profesi", emoji: "🏫", exEn: "Our classroom is bright, clean, and comfortable.", exId: "Ruang kelas kami cerah, bersih, dan nyaman.", syn: "Schoolroom", tip: "Gabungan kata 'class' dan 'room' ditulis tanpa spasi." },
+      { en: "Coffee", ipa: "/ˈkɒf.i/", id: "Kopi", category: "Buah & Makanan", emoji: "☕", exEn: "Father enjoys a warm cup of coffee in the morning.", exId: "Ayah menikmati secangkir kopi hangat di pagi hari.", syn: "Java, Brew", tip: "Kata benda tidak dapat dihitung; gunakan 'a cup of coffee'." },
+      { en: "Computer", ipa: "/kəmˈpjuː.tər/", id: "Komputer", category: "Teknologi", emoji: "💻", exEn: "Students learn coding in the computer laboratory.", exId: "Siswa belajar pemrograman di laboratorium komputer.", syn: "PC, Desktop", tip: "Berasal dari kata kerja 'compute' (menghitung)." },
+      { en: "Creative", ipa: "/kriˈeɪ.tɪv/", id: "Kreatif", category: "Kata Sifat", emoji: "🎨", exEn: "She always comes up with creative solutions.", exId: "Dia selalu menemukan solusi yang kreatif.", syn: "Imaginative, Innovative", tip: "Kata kerjanya adalah 'create' (menciptakan)." },
+
+      // --- HURUF D ---
+      { en: "Delicious", ipa: "/dɪˈlɪʃ.əs/", id: "Lezat / Enak", category: "Buah & Makanan", emoji: "🍲", exEn: "Rendang is one of the most delicious dishes in the world.", exId: "Rendang adalah salah satu hidangan paling lezat di dunia.", syn: "Tasty, Yummy, Savory", tip: "Sangat tepat untuk memuji rasa makanan." },
+      { en: "Develop", ipa: "/dɪˈvel.əp/", id: "Mengembangkan", category: "Kata Kerja", emoji: "🚀", exEn: "We want to develop smart educational apps.", exId: "Kami ingin mengembangkan aplikasi pendidikan yang cerdas.", syn: "Build, Grow, Expand", tip: "Orang yang mengembangkan aplikasi disebut 'developer'." },
+      { en: "Doctor", ipa: "/ˈdɒk.tər/", id: "Dokter", category: "Sekolah & Profesi", emoji: "🩺", exEn: "The doctor advised him to drink plenty of water.", exId: "Dokter menyarankannya untuk minum banyak air.", syn: "Physician, Medic", tip: "Disingkat 'Dr.' saat berada di depan nama." },
+      { en: "Dolphin", ipa: "/ˈdɒl.fɪn/", id: "Lumba-lumba", category: "Hewan", emoji: "🐬", exEn: "Dolphins are very intelligent and friendly sea mammals.", exId: "Lumba-lumba adalah mamalia laut yang sangat cerdas dan ramah.", syn: "Porpoise", tip: "Gabungan huruf 'ph' dibaca seperti huruf 'f'." },
+      { en: "Dream", ipa: "/driːm/", id: "Mimpi / Impian", category: "Sehari-hari", emoji: "💭", exEn: "Follow your dream with hard work and prayer.", exId: "Kejarlah impianmu dengan kerja keras dan doa.", syn: "Goal, Ambition, Vision", tip: "Bisa berarti mimpi saat tidur maupun cita-cita hidup." },
+
+      // --- HURUF E ---
+      { en: "Eagle", ipa: "/ˈiː.ɡəl/", id: "Elang", category: "Hewan", emoji: "🦅", exEn: "The eagle soared high above the green valley.", exId: "Burung elang itu terbang tinggi di atas lembah hijau.", syn: "Raptor, Hawk", tip: "Huruf 'ea' dibaca panjang /iː/." },
+      { en: "Earth", ipa: "/ɜːrθ/", id: "Bumi", category: "Alam & Tempat", emoji: "🌏", exEn: "Let's keep our Earth clean and green for future generations.", exId: "Mari jaga Bumi kita tetap bersih dan hijau untuk generasi mendatang.", syn: "World, Planet, Globe", tip: "Gunakan huruf kapital 'Earth' saat merujuk pada nama planet." },
+      { en: "Education", ipa: "/ˌedʒ.uˈkeɪ.ʃən/", id: "Pendidikan", category: "Sekolah & Profesi", emoji: "📚", exEn: "Education is the key to unlocking a bright future.", exId: "Pendidikan adalah kunci untuk membuka masa depan yang cerah.", syn: "Learning, Schooling", tip: "Akhiran '-tion' selalu dibaca /ʃən/." },
+      { en: "Elephant", ipa: "/ˈel.ɪ.fənt/", id: "Gajah", category: "Hewan", emoji: "🐘", exEn: "The Sumatran elephant is a protected wildlife species.", exId: "Gajah Sumatra adalah spesies satwa liar yang dilindungi.", syn: "Pachyderm", tip: "Gunakan artikel 'an' di depannya: 'an elephant'." },
+      { en: "Energy", ipa: "/ˈen.ər.dʒi/", id: "Energi / Tenaga", category: "Sehari-hari", emoji: "🔋", exEn: "Solar panels turn sunlight into clean energy.", exId: "Panel surya mengubah sinar matahari menjadi energi bersih.", syn: "Power, Vitality, Strength", tip: "Kata sifatnya adalah 'energetic'." },
+
+      // --- HURUF F ---
+      { en: "Family", ipa: "/ˈfæm.əl.i/", id: "Keluarga", category: "Keluarga", emoji: "👨‍👩‍👧‍👦", exEn: "Spending quality time with family brings true happiness.", exId: "Menghabiskan waktu berkualitas bersama keluarga membawa kebahagiaan sejati.", syn: "Relatives, Household", tip: "Bentuk jamaknya adalah 'families'." },
+      { en: "Father", ipa: "/ˈfɑː.ðər/", id: "Ayah", category: "Keluarga", emoji: "👨", exEn: "My father works diligently to support our family.", exId: "Ayahku bekerja dengan tekun untuk mendukung keluarga kami.", syn: "Dad, Papa", tip: "Panggilan akrabnya adalah 'Dad' atau 'Daddy'." },
+      { en: "Forest", ipa: "/ˈfɒr.ɪst/", id: "Hutan", category: "Alam & Tempat", emoji: "🌲", exEn: "Tropical forests are the lungs of our planet.", exId: "Hutan tropis adalah paru-paru planet kita.", syn: "Woods, Jungle", tip: "Hutan hujan tropis disebut 'rainforest'." },
+      { en: "Friendly", ipa: "/ˈfrend.li/", id: "Ramah", category: "Kata Sifat", emoji: "😊", exEn: "The people in this village are very warm and friendly.", exId: "Penduduk di desa ini sangat hangat dan ramah.", syn: "Kind, Welcoming, Amiable", tip: "Meski berakhiran '-ly', 'friendly' adalah kata sifat, bukan kata keterangan." },
+      { en: "Fruit", ipa: "/fruːt/", id: "Buah-buahan", category: "Buah & Makanan", emoji: "🍓", exEn: "Eating fresh fruit every day boosts your immune system.", exId: "Makan buah segar setiap hari meningkatkan daya tahan tubuhmu.", syn: "Produce", tip: "Huruf 'i' tidak dibaca; diucapkan /fruːt/." },
+
+      // --- HURUF G ---
+      { en: "Garden", ipa: "/ˈɡɑːr.dən/", id: "Taman / Kebun", category: "Alam & Tempat", emoji: "🌻", exEn: "Grandmother grows roses and jasmine in her garden.", exId: "Nenek menanam mawar dan melati di kebunnya.", syn: "Yard, Park", tip: "Kegiatan berkebun disebut 'gardening'." },
+      { en: "Generous", ipa: "/ˈdʒen.ər.əs/", id: "Dermawan / Murah Hati", category: "Kata Sifat", emoji: "🎁", exEn: "He is a generous person who loves helping others.", exId: "Dia adalah orang yang dermawan dan suka membantu orang lain.", syn: "Kind, Giving, Charitable", tip: "Lawan katanya adalah 'stingy' (pelit)." },
+      { en: "Giraffe", ipa: "/dʒəˈræf/", id: "Jerapah", category: "Hewan", emoji: "🦒", exEn: "A giraffe uses its long neck to reach high leaves.", exId: "Jerapah menggunakan lehernya yang panjang untuk meraih daun tinggi.", syn: "Tall mammal", tip: "Huruf 'G' di awal dibaca seperti 'J' (/dʒ/)." },
+      { en: "Grape", ipa: "/ɡreɪp/", id: "Anggur", category: "Buah & Makanan", emoji: "🍇", exEn: "These purple grapes taste very sweet.", exId: "Anggur ungu ini rasanya sangat manis.", syn: "Berry", tip: "Sekumpulan anggur disebut 'a bunch of grapes'." },
+      { en: "Grateful", ipa: "/ˈɡreɪt.fəl/", id: "Bersyukur", category: "Kata Sifat", emoji: "🙏", exEn: "I am grateful for all the lessons I learned today.", exId: "Saya bersyukur atas semua pelajaran yang saya pelajari hari ini.", syn: "Thankful, Appreciative", tip: "Perhatikan ejaannya: 'grateful' (bukan greatful)." },
+
+      // --- HURUF H ---
+      { en: "Happy", ipa: "/ˈhæp.i/", id: "Bahagia / Senang", category: "Kata Sifat", emoji: "😄", exEn: "Seeing my students succeed makes me very happy.", exId: "Melihat murid-muridku berhasil membuatku sangat bahagia.", syn: "Joyful, Glad, Cheerful", tip: "Kata bendanya adalah 'happiness' (kebahagiaan)." },
+      { en: "Healthy", ipa: "/ˈhel.θi/", id: "Sehat", category: "Kata Sifat", emoji: "🥗", exEn: "A balanced diet and exercise keep you healthy.", exId: "Pola makan seimbang dan olahraga membuatmu tetap sehat.", syn: "Fit, Well, Strong", tip: "Kata bendanya adalah 'health' (kesehatan)." },
+      { en: "Honest", ipa: "/ˈɒn.ɪst/", id: "Jujur", category: "Kata Sifat", emoji: "💎", exEn: "Honest people earn the trust of everyone around them.", exId: "Orang yang jujur mendapatkan kepercayaan dari semua orang di sekitarnya.", syn: "Truthful, Sincere", tip: "Huruf 'H' tidak dibaca (silent H), sehingga memakai artikel 'an honest person'." },
+      { en: "Hospital", ipa: "/ˈhɒs.pɪ.təl/", id: "Rumah Sakit", category: "Alam & Tempat", emoji: "🏥", exEn: "The new hospital provides modern healthcare services.", exId: "Rumah sakit baru itu menyediakan layanan kesehatan modern.", syn: "Clinic, Medical center", tip: "Tekanan suara jatuh pada suku kata pertama: HOS-pi-tal." },
+
+      // --- HURUF I ---
+      { en: "Imagine", ipa: "/ɪˈmædʒ.ɪn/", id: "Membayangkan", category: "Kata Kerja", emoji: "🌈", exEn: "Imagine a world where everyone speaks kindly.", exId: "Bayangkan dunia di mana semua orang berbicara dengan ramah.", syn: "Visualize, Picture, Dream", tip: "Kata bendanya adalah 'imagination' (imajinasi)." },
+      { en: "Important", ipa: "/ɪmˈpɔːr.tənt/", id: "Penting", category: "Kata Sifat", emoji: "⭐", exEn: "Listening carefully is an important communication skill.", exId: "Mendengarkan dengan saksama adalah keterampilan komunikasi yang penting.", syn: "Essential, Crucial, Vital", tip: "Kata bendanya adalah 'importance'." },
+      { en: "Internet", ipa: "/ˈɪn.tər.net/", id: "Internet", category: "Teknologi", emoji: "🌐", exEn: "Use the internet wisely to learn new skills.", exId: "Gunakan internet dengan bijak untuk mempelajari keterampilan baru.", syn: "Web, Online network", tip: "Singkatan dari Interconnected Network." },
+      { en: "Island", ipa: "/ˈaɪ.lənd/", id: "Pulau", category: "Alam & Tempat", emoji: "🏝️", exEn: "Indonesia is famous as a beautiful island nation.", exId: "Indonesia terkenal sebagai negara kepulauan yang indah.", syn: "Isle, Atoll", tip: "Huruf 's' pada island tidak dibaca (silent S): /ˈaɪ.lənd/." },
+
+      // --- HURUF J ---
+      { en: "Journey", ipa: "/ˈdʒɜːr.ni/", id: "Perjalanan", category: "Sehari-hari", emoji: "🧳", exEn: "Every great journey begins with a single step.", exId: "Setiap perjalanan hebat dimulai dengan satu langkah.", syn: "Trip, Voyage, Travel", tip: "Sering dipakai secara kiasan untuk perjalanan hidup atau belajar." },
+      { en: "Juice", ipa: "/dʒuːs/", id: "Jus", category: "Buah & Makanan", emoji: "🧃", exEn: "Would you like a glass of fresh orange juice?", exId: "Apakah kamu mau segelas jus jeruk segar?", syn: "Drink, Nectar", tip: "Huruf 'i' tidak dibaca terpisah; diucapkan /dʒuːs/." },
+      { en: "Jump", ipa: "/dʒʌmp/", id: "Melompat", category: "Kata Kerja", emoji: "🦘", exEn: "The kangaroo can jump very high and far.", exId: "Kanguru dapat melompat sangat tinggi dan jauh.", syn: "Leap, Hop, Bounce", tip: "Bentuk lampaunya beraturan: 'jumped'." },
+
+      // --- HURUF K ---
+      { en: "Keyboard", ipa: "/ˈkiː.bɔːrd/", id: "Papan Ketik", category: "Teknologi", emoji: "⌨️", exEn: "Practice typing on the keyboard without looking down.", exId: "Berlatihlah mengetik di papan ketik tanpa melihat ke bawah.", syn: "Keypad", tip: "Juga bisa merujuk pada alat musik keyboard." },
+      { en: "Kindness", ipa: "/ˈkaɪnd.nəs/", id: "Kebaikan Hati", category: "Sehari-hari", emoji: "💖", exEn: "One small act of kindness can brighten someone's day.", exId: "Satu tindakan kebaikan kecil dapat mencerahkan hari seseorang.", syn: "Compassion, Goodness", tip: "Berasal dari kata sifat 'kind' + akhiran '-ness'." },
+      { en: "Knowledge", ipa: "/ˈnɒl.ɪdʒ/", id: "Pengetahuan", category: "Sekolah & Profesi", emoji: "🧠", exEn: "Sharing knowledge makes the whole community stronger.", exId: "Berbagi pengetahuan membuat seluruh komunitas menjadi lebih kuat.", syn: "Wisdom, Understanding", tip: "Huruf 'K' di awal tidak dibaca (silent K): /ˈnɒl.ɪdʒ/." },
+
+      // --- HURUF L ---
+      { en: "Language", ipa: "/ˈlæŋ.ɡwɪdʒ/", id: "Bahasa", category: "Sekolah & Profesi", emoji: "🗣️", exEn: "Learning a new language opens doors to new cultures.", exId: "Mempelajari bahasa baru membuka pintu menuju budaya baru.", syn: "Tongue, Speech", tip: "Bahasa ibu disebut 'mother tongue' atau 'native language'." },
+      { en: "Learn", ipa: "/lɜːrn/", id: "Belajar", category: "Kata Kerja", emoji: "📖", exEn: "We learn something valuable every day.", exId: "Kita mempelajari sesuatu yang berharga setiap hari.", syn: "Study, Master, Discover", tip: "Bisa memakai bentuk lampau 'learned' (US) atau 'learnt' (UK)." },
+      { en: "Library", ipa: "/ˈlaɪ.brer.i/", id: "Perpustakaan", category: "Sekolah & Profesi", emoji: "🏛️", exEn: "The school library has thousands of interesting books.", exId: "Perpustakaan sekolah memiliki ribuan buku menarik.", syn: "Bookroom, Archive", tip: "Pustakawan disebut 'librarian'." },
+      { en: "Lion", ipa: "/ˈlaɪ.ən/", id: "Singa", category: "Hewan", emoji: "🦁", exEn: "The lion is often called the king of the jungle.", exId: "Singa sering disebut sebagai raja hutan.", syn: "Big cat", tip: "Diucapkan dua suku kata: LAI-en." },
+
+      // --- HURUF M ---
+      { en: "Mango", ipa: "/ˈmæŋ.ɡoʊ/", id: "Mangga", category: "Buah & Makanan", emoji: "🥭", exEn: "Sweet ripe mango is my favorite tropical fruit.", exId: "Mangga matang yang manis adalah buah tropis favoritku.", syn: "Tropical fruit", tip: "Bentuk jamaknya bisa 'mangoes' atau 'mangos'." },
+      { en: "Memory", ipa: "/ˈmem.ər.i/", id: "Ingatan / Kenangan", category: "Sehari-hari", emoji: "🧠", exEn: "Repeating words aloud strengthens your memory.", exId: "Mengulang kata dengan suara keras memperkuat ingatanmu.", syn: "Recollection, Remembrance", tip: "Dalam teknologi, 'memory' juga berarti kapasitas penyimpanan." },
+      { en: "Mother", ipa: "/ˈmʌð.ər/", id: "Ibu", category: "Keluarga", emoji: "👩", exEn: "My mother cooks the most delicious breakfast.", exId: "Ibuku memasak sarapan yang paling lezat.", syn: "Mom, Mama", tip: "Panggilan akrab: 'Mom' (US) atau 'Mum' (UK)." },
+      { en: "Mountain", ipa: "/ˈmaʊn.tən/", id: "Gunung", category: "Alam & Tempat", emoji: "⛰️", exEn: "The air on top of the mountain feels cool and fresh.", exId: "Udara di puncak gunung terasa sejuk dan segar.", syn: "Peak, Hill, Summit", tip: "Rangkaian pegunungan disebut 'mountain range'." },
+
+      // --- HURUF N ---
+      { en: "Nature", ipa: "/ˈneɪ.tʃər/", id: "Alam", category: "Alam & Tempat", emoji: "🌿", exEn: "Walking in nature helps reduce stress.", exId: "Berjalan di alam membantu mengurangi stres.", syn: "Environment, Outdoors", tip: "Kata sifatnya adalah 'natural' (alami)." },
+      { en: "Network", ipa: "/ˈnet.wɜːrk/", id: "Jaringan", category: "Teknologi", emoji: "📡", exEn: "Check your Wi-Fi network connection.", exId: "Periksa koneksi jaringan Wi-Fi Anda.", syn: "System, Web, Grid", tip: "Dipakai untuk jaringan internet maupun relasi profesional." },
+      { en: "Notebook", ipa: "/ˈnoʊt.bʊk/", id: "Buku Catatan", category: "Sekolah & Profesi", emoji: "📓", exEn: "Write new vocabulary words in your notebook.", exId: "Tulis kosakata baru di buku catatanmu.", syn: "Journal, Notepad", tip: "Bisa juga merujuk pada komputer jinjing (laptop)." },
+
+      // --- HURUF O ---
+      { en: "Ocean", ipa: "/ˈoʊ.ʃən/", id: "Samudra / Lautan", category: "Alam & Tempat", emoji: "🌊", exEn: "Whales swim thousands of miles across the ocean.", exId: "Paus berenang ribuan mil melintasi samudra.", syn: "Sea, Deep", tip: "Huruf 'ce' dibaca seperti 'sh' (/ʃ/)." },
+      { en: "Opportunity", ipa: "/ˌɒp.ərˈtuː.nə.ti/", id: "Kesempatan / Peluang", category: "Sehari-hari", emoji: "🚪", exEn: "Never miss a golden opportunity to learn.", exId: "Jangan pernah melewatkan kesempatan emas untuk belajar.", syn: "Chance, Opening", tip: "Bentuk jamaknya adalah 'opportunities'." },
+      { en: "Orange", ipa: "/ˈɒr.ɪndʒ/", id: "Jeruk / Oranye", category: "Buah & Makanan", emoji: "🍊", exEn: "Oranges are rich in vitamin C.", exId: "Jeruk kaya akan vitamin C.", syn: "Citrus", tip: "Berfungsi sebagai nama buah sekaligus nama warna." },
+
+      // --- HURUF P ---
+      { en: "Panda", ipa: "/ˈpæn.də/", id: "Panda", category: "Hewan", emoji: "🐼", exEn: "Giant pandas love eating fresh bamboo shoots.", exId: "Panda raksasa suka makan tunas bambu segar.", syn: "Bamboo bear", tip: "Berasal dari hutan pegunungan di Tiongkok." },
+      { en: "Patient", ipa: "/ˈpeɪ.ʃənt/", id: "Sabar / Pasien", category: "Kata Sifat", emoji: "🕊️", exEn: "Be patient; mastering a language takes practice.", exId: "Bersabarlah; menguasai sebuah bahasa membutuhkan latihan.", syn: "Calm, Tolerant", tip: "Sebagai kata benda, 'patient' berarti pasien rumah sakit." },
+      { en: "Practice", ipa: "/ˈpræk.tɪs/", id: "Latihan / Berlatih", category: "Kata Kerja", emoji: "🎯", exEn: "Practice makes progress every single day.", exId: "Latihan menciptakan kemajuan setiap hari.", syn: "Train, Exercise, Rehearse", tip: "Di Inggris (UK), kata kerjanya dieja 'practise'." },
+      { en: "Programmer", ipa: "/ˈproʊ.ɡræm.ər/", id: "Pemrogram / Programmer", category: "Teknologi", emoji: "👨‍💻", exEn: "A skilled programmer solves complex problems with code.", exId: "Seorang programmer handal memecahkan masalah rumit dengan kode.", syn: "Coder, Developer", tip: "Profesi populer di bidang teknologi informasi." },
+
+      // --- HURUF Q ---
+      { en: "Quality", ipa: "/ˈkwɒl.ə.ti/", id: "Kualitas / Mutu", category: "Sehari-hari", emoji: "✨", exEn: "Focus on the quality of your work, not just speed.", exId: "Fokuslah pada kualitas pekerjaanmu, bukan sekadar kecepatan.", syn: "Standard, Excellence", tip: "Huruf 'qu' dalam bahasa Inggris hampir selalu dibaca /kw/." },
+      { en: "Question", ipa: "/ˈkwes.tʃən/", id: "Pertanyaan", category: "Sekolah & Profesi", emoji: "❓", exEn: "Don't be shy to ask a question in class.", exId: "Jangan malu untuk mengajukan pertanyaan di kelas.", syn: "Inquiry, Query", tip: "Gunakan kata kerja 'ask a question' (mengajukan pertanyaan)." },
+      { en: "Quick", ipa: "/kwɪk/", id: "Cepat", category: "Kata Sifat", emoji: "⚡", exEn: "She gave a quick and accurate answer.", exId: "Dia memberikan jawaban yang cepat dan akurat.", syn: "Fast, Rapid, Swift", tip: "Kata keterangannya adalah 'quickly'." },
+
+      // --- HURUF R ---
+      { en: "Rabbit", ipa: "/ˈræb.ɪt/", id: "Kelinci", category: "Hewan", emoji: "🐰", exEn: "The white rabbit hopped happily across the grass.", exId: "Kelinci putih itu melompat riang melintasi rumput.", syn: "Bunny, Hare", tip: "Panggilan lucunya adalah 'bunny'." },
+      { en: "Rainbow", ipa: "/ˈreɪn.boʊ/", id: "Pelangi", category: "Alam & Tempat", emoji: "🌈", exEn: "A colorful rainbow appeared right after the rain.", exId: "Pelangi penuh warna muncul tepat setelah hujan.", syn: "Spectrum", tip: "Gabungan kata 'rain' (hujan) dan 'bow' (busur)." },
+      { en: "Respect", ipa: "/rɪˈspekt/", id: "Menghormati / Rasa Hormat", category: "Kata Kerja", emoji: "🙇", exEn: "Always respect your parents and teachers.", exId: "Selalu hormati orang tua dan guru-gurumu.", syn: "Honor, Admire, Value", tip: "Kata sifatnya adalah 'respectful' (penuh hormat)." },
+      { en: "Robot", ipa: "/ˈroʊ.bɒt/", id: "Robot", category: "Teknologi", emoji: "🤖", exEn: "Modern robots help doctors perform precise surgeries.", exId: "Robot modern membantu dokter melakukan operasi yang presisi.", syn: "Automaton, Machine", tip: "Bidang ilmunya disebut 'robotics'." },
+
+      // --- HURUF S ---
+      { en: "School", ipa: "/skuːl/", id: "Sekolah", category: "Sekolah & Profesi", emoji: "🏫", exEn: "I walk to school with my best friends every morning.", exId: "Saya berjalan ke sekolah bersama sahabat-sahabatku setiap pagi.", syn: "Academy, Institution", tip: "Huruf 'ch' pada school dibaca /k/, bukan /tʃ/." },
+      { en: "Science", ipa: "/ˈsaɪ.əns/", id: "Ilmu Pengetahuan / Sains", category: "Sekolah & Profesi", emoji: "🔬", exEn: "Science helps us understand how the universe works.", exId: "Sains membantu kita memahami cara kerja alam semesta.", syn: "Knowledge, Research", tip: "Ilmuwan disebut 'scientist'." },
+      { en: "Sister", ipa: "/ˈsɪs.tər/", id: "Saudara Perempuan", category: "Keluarga", emoji: "👧", exEn: "My younger sister loves drawing colorful pictures.", exId: "Adik perempuanku suka menggambar gambar penuh warna.", syn: "Sibling", tip: "Gunakan 'older sister' (kakak) atau 'younger sister' (adik)." },
+      { en: "Smile", ipa: "/smaɪl/", id: "Tersenyum / Senyuman", category: "Kata Kerja", emoji: "😊", exEn: "A warm smile is understood in every language.", exId: "Senyuman yang hangat dipahami dalam setiap bahasa.", syn: "Grin, Beam", tip: "Bisa berfungsi sebagai kata kerja maupun kata benda." },
+      { en: "Strawberry", ipa: "/ˈstrɔː.ber.i/", id: "Stroberi", category: "Buah & Makanan", emoji: "🍓", exEn: "We made fresh strawberry smoothies at home.", exId: "Kami membuat smoothie stroberi segar di rumah.", syn: "Red berry", tip: "Bentuk jamaknya adalah 'strawberries'." },
+      { en: "Success", ipa: "/səkˈses/", id: "Kesuksesan / Keberhasilan", category: "Sehari-hari", emoji: "🏆", exEn: "Discipline and consistency are keys to success.", exId: "Disiplin dan konsistensi adalah kunci kesuksesan.", syn: "Victory, Triumph, Achievement", tip: "Kata sifatnya adalah 'successful', kata kerjanya 'succeed'." },
+
+      // --- HURUF T ---
+      { en: "Teacher", ipa: "/ˈtiː.tʃər/", id: "Guru", category: "Sekolah & Profesi", emoji: "👩‍🏫", exEn: "A great teacher inspires students to love learning.", exId: "Seorang guru hebat menginspirasi siswa untuk mencintai belajar.", syn: "Educator, Instructor, Mentor", tip: "Berasal dari kata kerja 'teach' (mengajar)." },
+      { en: "Technology", ipa: "/tekˈnɒl.ə.dʒi/", id: "Teknologi", category: "Teknologi", emoji: "📱", exEn: "Digital technology makes learning English easier than ever.", exId: "Teknologi digital membuat belajar Bahasa Inggris lebih mudah dari sebelumnya.", syn: "Innovation, Engineering", tip: "Huruf 'ch' dibaca /k/." },
+      { en: "Tiger", ipa: "/ˈtaɪ.ɡər/", id: "Harimau", category: "Hewan", emoji: "🐯", exEn: "The tiger moves silently through the tall grass.", exId: "Harimau itu bergerak tanpa suara melewati rumput tinggi.", syn: "Big cat", tip: "Harimau Sumatra dikenal sebagai 'Sumatran tiger'." },
+      { en: "Together", ipa: "/təˈɡeð.ər/", id: "Bersama-sama", category: "Sehari-hari", emoji: "🤝", exEn: "Together everyone achieves more.", exId: "Bersama-sama setiap orang mencapai lebih banyak.", syn: "Jointly, United", tip: "Gunakan untuk menekankan kerja sama tim." },
+
+      // --- HURUF U ---
+      { en: "Umbrella", ipa: "/ʌmˈbrel.ə/", id: "Payung", category: "Sehari-hari", emoji: "☂️", exEn: "Don't forget to bring an umbrella; it looks cloudy.", exId: "Jangan lupa membawa payung; langit terlihat mendung.", syn: "Parasol", tip: "Gunakan artikel 'an' di depannya: 'an umbrella'." },
+      { en: "Understand", ipa: "/ˌʌn.dərˈstænd/", id: "Memahami / Mengerti", category: "Kata Kerja", emoji: "💡", exEn: "Now I clearly understand how this grammar rule works.", exId: "Sekarang saya mengerti dengan jelas cara kerja aturan tata bahasa ini.", syn: "Comprehend, Grasp, Know", tip: "Bentuk lampaunya tidak beraturan: 'understood'." },
+      { en: "Unique", ipa: "/juːˈniːk/", id: "Unik / Istimewa", category: "Kata Sifat", emoji: "🦄", exEn: "Every student has a unique talent to share.", exId: "Setiap siswa memiliki bakat unik untuk dibagikan.", syn: "Special, Rare, Original", tip: "Dimulai bunyi konsonan /j/, jadi memakai artikel 'a unique talent' (bukan an)." },
+
+      // --- HURUF V ---
+      { en: "Vacation", ipa: "/veɪˈkeɪ.ʃən/", id: "Liburan", category: "Sehari-hari", emoji: "🏖️", exEn: "Where will your family go for the school vacation?", exId: "Ke mana keluargamu akan pergi saat liburan sekolah?", syn: "Holiday, Break, Trip", tip: "Di Inggris (UK) lebih sering menggunakan kata 'holiday'." },
+      { en: "Vegetable", ipa: "/ˈvedʒ.tə.bəl/", id: "Sayuran", category: "Buah & Makanan", emoji: "🥦", exEn: "Fresh green vegetables are packed with vitamins.", exId: "Sayuran hijau segar penuh dengan vitamin.", syn: "Greens, Produce", tip: "Diucapkan 3 suku kata: VEJ-tə-bəl (bukan ve-ge-ta-bel)." },
+      { en: "Victory", ipa: "/ˈvɪk.tər.i/", id: "Kemenangan", category: "Sehari-hari", emoji: "🥇", exEn: "Hard work and teamwork led them to victory.", exId: "Kerja keras dan kerja tim membawa mereka menuju kemenangan.", syn: "Win, Triumph, Success", tip: "Lawan katanya adalah 'defeat' (kekalahan)." },
+
+      // --- HURUF W ---
+      { en: "Watermelon", ipa: "/ˈwɔː.tər.mel.ən/", id: "Semangka", category: "Buah & Makanan", emoji: "🍉", exEn: "Cold watermelon feels super refreshing on a hot day.", exId: "Semangka dingin terasa sangat menyegarkan di hari yang panas.", syn: "Melon", tip: "Gabungan kata 'water' (air) dan 'melon'." },
+      { en: "Website", ipa: "/ˈweb.saɪt/", id: "Situs Web", category: "Teknologi", emoji: "🌐", exEn: "This educational website helps students learn vocabulary.", exId: "Situs web pendidikan ini membantu siswa belajar kosakata.", syn: "Webpage, Portal", tip: "Ditulis satu kata tanpa spasi: 'website'." },
+      { en: "Wisdom", ipa: "/ˈwɪz.dəm/", id: "Kebijaksanaan", category: "Sehari-hari", emoji: "🦉", exEn: "Listening to elders gives us valuable wisdom.", exId: "Mendengarkan orang yang lebih tua memberi kita kebijaksanaan berharga.", syn: "Insight, Prudence", tip: "Kata sifatnya adalah 'wise' (bijaksana)." },
+      { en: "Wonderful", ipa: "/ˈwʌn.dər.fəl/", id: "Luar Biasa / Menakjubkan", category: "Kata Sifat", emoji: "🌟", exEn: "You did a wonderful job on your presentation!", exId: "Kamu melakukan pekerjaan yang luar biasa pada presentasimu!", syn: "Amazing, Fantastic, Great", tip: "Sangat bagus untuk memberikan pujian." },
+
+      // --- HURUF X ---
+      { en: "X-ray", ipa: "/ˈeks.reɪ/", id: "Sinar-X / Rontgen", category: "Sekolah & Profesi", emoji: "🩻", exEn: "The doctor looked at the X-ray image carefully.", exId: "Dokter melihat gambar sinar-X itu dengan saksama.", syn: "Radiograph, Scan", tip: "Digunakan dalam dunia medis dan keamanan bandara." },
+      { en: "Xylophone", ipa: "/ˈzaɪ.lə.foʊn/", id: "Xilofon / Gambang", category: "Sekolah & Profesi", emoji: "🎶", exEn: "The child played a cheerful melody on the xylophone.", exId: "Anak itu memainkan melodi ceria di atas xilofon.", syn: "Marimba", tip: "Huruf 'X' di awal kata dibaca seperti 'Z' (/z/)." },
+
+      // --- HURUF Y ---
+      { en: "Yellow", ipa: "/ˈjel.oʊ/", id: "Kuning", category: "Sehari-hari", emoji: "💛", exEn: "Sunflowers have bright yellow petals.", exId: "Bunga matahari memiliki kelopak kuning cerah.", syn: "Golden, Amber", tip: "Salah satu warna primer yang cerah." },
+      { en: "Yesterday", ipa: "/ˈjes.tər.deɪ/", id: "Kemarin", category: "Sehari-hari", emoji: "📅", exEn: "We finished our science project yesterday.", exId: "Kami menyelesaikan proyek sains kami kemarin.", syn: "The day before", tip: "Selalu gunakan bentuk lampau (Past Tense) saat memakai kata 'yesterday'." },
+      { en: "Young", ipa: "/jʌŋ/", id: "Muda", category: "Kata Sifat", emoji: "🌱", exEn: "Young learners pick up new words very quickly.", exId: "Pelajar muda menyerap kata-kata baru dengan sangat cepat.", syn: "Youthful, Junior", tip: "Lawan katanya adalah 'old' (tua)." },
+
+      // --- HURUF Z ---
+      { en: "Zebra", ipa: "/ˈziː.brə/", id: "Zebra", category: "Hewan", emoji: "🦓", exEn: "Every zebra has a unique black and white stripe pattern.", exId: "Setiap zebra memiliki pola garis hitam putih yang unik.", syn: "Striped equine", tip: "Diucapkan /ˈziː.brə/ (US) atau /ˈzeb.rə/ (UK)." },
+      { en: "Zero", ipa: "/ˈzɪr.oʊ/", id: "Nol", category: "Sekolah & Profesi", emoji: "0️⃣", exEn: "Water freezes at zero degrees Celsius.", exId: "Air membeku pada suhu nol derajat Celsius.", syn: "Nought, Nil", tip: "Dalam nomor telepon, angka 0 sering dibaca 'oh'." },
+      { en: "Zoo", ipa: "/zuː/", id: "Kebun Binatang", category: "Alam & Tempat", emoji: "🦁", exEn: "Our class visited the city zoo last Saturday.", exId: "Kelas kami mengunjungi kebun binatang kota Sabtu lalu.", syn: "Wildlife park", tip: "Kependekan dari 'zoological garden'." }
+    ];
+
+    // =========================================================================
+    // 1B. DATABASE TAMBAHAN 1.000+ KOSAKATA A-Z (FORMAT RINGKAS & AMAN)
+    // Format: KataInggris|ArtiIndonesia|KodeKategori|Emoji
+    // Kode: SH=Sehari-hari, KK=Kata Kerja, KS=Kata Sifat, SP=Sekolah & Profesi,
+    //       HW=Hewan, BM=Buah & Makanan, AT=Alam & Tempat, KL=Keluarga, TK=Teknologi
+    // =========================================================================
+    const CATEGORY_CODE_MAP = {
+      SH: "Sehari-hari",
+      KK: "Kata Kerja",
+      KS: "Kata Sifat",
+      SP: "Sekolah & Profesi",
+      HW: "Hewan",
+      BM: "Buah & Makanan",
+      AT: "Alam & Tempat",
+      KL: "Keluarga",
+      TK: "Teknologi"
+    };
+
+    const EXTENDED_DICTIONARY_RAW = `
+# === A (55 Kata) ===
+Advice|Nasihat / Saran|SH|💡
+Advise|Menasihati|KK|🗣️
+Affair|Urusan / Perkara|SH|📁
+Affect|Memengaruhi|KK|🔄
+Afford|Mampu Membeli|KK|💰
+Afraid|Takut|KS|😨
+Afternoon|Sore / Siang|SH|🌤️
+Again|Lagi|SH|🔁
+Against|Melawan / Terhadap|SH|🛡️
+Age|Usia / Umur|SH|🎂
+Agency|Lembaga / Agen|SP|🏢
+Agenda|Agenda / Acara|SP|📅
+Agent|Agen / Perwakilan|SP|🕵️
+Agree|Setuju|KK|🤝
+Agreement|Kesepakatan|SH|📜
+Agriculture|Pertanian|AT|🌾
+Ahead|Di Depan / Maju|SH|➡️
+Aid|Bantuan / Pertolongan|SH|🩹
+Aim|Tujuan / Membidik|KK|🎯
+Air|Udara|AT|💨
+Aircraft|Pesawat Terbang|TK|✈️
+Airline|Maskapai Penerbangan|SH|🛫
+Airport|Bandara|AT|🛬
+Alarm|Alarm / Peringatan|TK|⏰
+Album|Album|SH|📸
+Alert|Waspada / Peringatan|KS|🚨
+Algorithm|Algoritma|TK|🧮
+Alive|Hidup|KS|🌱
+Allow|Mengizinkan|KK|✅
+Almost|Hampir|SH|🤏
+Alone|Sendirian|KS|🧍
+Along|Sepanjang|SH|🛤️
+Aloud|Dengan Suara Keras|SH|📢
+Alphabet|Alfabet / Abjad|SP|🔤
+Already|Sudah|SH|✔️
+Also|Juga|SH|➕
+Alter|Mengubah|KK|🔧
+Alternative|Alternatif / Pilihan|SH|🔀
+Although|Meskipun|SH|🔗
+Altitude|Ketinggian|AT|🏔️
+Always|Selalu|SH|♾️
+Amazing|Menakjubkan|KS|🤩
+Ambassador|Duta Besar|SP|🎖️
+Ambition|Ambisi / Cita-cita|SH|🚀
+Ambulance|Ambulans|SH|🚑
+Amount|Jumlah|SH|🔢
+Amuse|Menghibur|KK|😄
+Analysis|Analisis|SP|📊
+Analyze|Menganalisis|KK|🔎
+Ancestor|Leluhur / Nenek Moyang|KL|🌳
+Ancient|Kuno|KS|🏛️
+Angel|Malaikat|SH|👼
+Anger|Kemarahan|SH|😠
+Angle|Sudut|SP|📐
+Angry|Marah|KS|😡
+Animal|Hewan / Binatang|HW|🐾
+Ankle|Pergelangan Kaki|SH|🦶
+Anniversary|Hari Jadi / Ulang Tahun|SH|🎊
+Announce|Mengumumkan|KK|📣
+Annual|Tahunan|KS|🗓️
+
+# === B (60 Kata) ===
+Baby|Bayi|KL|👶
+Back|Belakang / Punggung|SH|🔙
+Background|Latar Belakang|SH|🖼️
+Backpack|Ransel / Tas Punggung|SP|🎒
+Backup|Cadangan Data|TK|💾
+Bad|Buruk / Jelek|KS|👎
+Badge|Lencana|SP|📛
+Bag|Tas|SH|👜
+Bake|Memanggang|KK|🥐
+Bakery|Toko Roti|BM|🥖
+Balcony|Balkon|AT|🏢
+Ball|Bola|SH|⚽
+Balloon|Balon|SH|🎈
+Bamboo|Bambu|AT|🎍
+Band|Grup Musik / Pita|SH|🎸
+Bandage|Perban|SH|🩹
+Bank|Bank / Tepi Sungai|AT|🏦
+Banner|Spanduk|SH|🚩
+Barbecue|Barbekyu / Panggang|BM|🍖
+Barber|Tukang Cukur|SP|💈
+Bare|Kosong / Telanjang|KS|🦶
+Bargain|Menawar / Tawar-menawar|KK|🏷️
+Bark|Menggonggong / Kulit Kayu|HW|🐕
+Barn|Lumbung|AT|🚜
+Barrier|Penghalang|SH|🚧
+Base|Dasar / Basis|SP|🧱
+Baseball|Bisbol|SH|⚾
+Basement|Ruang Bawah Tanah|AT|🏠
+Basic|Dasar / Pokok|KS|📘
+Basin|Baskom / Lembah Sungai|AT|🥣
+Basket|Keranjang|SH|🧺
+Basketball|Bola Basket|SH|🏀
+Bat|Kelelawar / Pemukul|HW|🦇
+Bath|Mandi|SH|🛁
+Bathroom|Kamar Mandi|AT|🚿
+Battery|Baterai|TK|🔋
+Battle|Pertempuran|SH|⚔️
+Bay|Teluk|AT|🌊
+Beach|Pantai|AT|🏖️
+Bean|Kacang / Biji|BM|🫘
+Beard|Janggut|SH|🧔
+Beat|Memukul / Mengalahkan|KK|🥁
+Beauty|Keindahan / Kecantikan|SH|🌺
+Become|Menjadi|KK|🦋
+Bed|Tempat Tidur|SH|🛏️
+Bedroom|Kamar Tidur|AT|🛌
+Bee|Lebah|HW|🐝
+Beef|Daging Sapi|BM|🥩
+Begin|Memulai|KK|▶️
+Beginner|Pemula|SP|🌱
+Behave|Berperilaku|KK|🙂
+Behavior|Perilaku|SH|🧭
+Behind|Di Belakang|SH|⬅️
+Bell|Bel / Lonceng|SP|🔔
+Belong|Milik / Termasuk|KK|🏷️
+Below|Di Bawah|SH|⬇️
+Belt|Ikat Pinggang|SH|🥋
+Bench|Bangku|AT|🪑
+Bend|Membengkokkan|KK|↩️
+Benefit|Manfaat / Keuntungan|SH|🎁
+
+# === C (65 Kata) ===
+Cabbage|Kubis / Kol|BM|🥬
+Cabin|Kabin / Pondok|AT|🏡
+Cabinet|Lemari / Kabinet|SH|🗄️
+Cable|Kabel|TK|🔌
+Cafe|Kafe|AT|☕
+Cage|Kandang / Sangkar|HW|🦜
+Cake|Kue|BM|🎂
+Calculate|Menghitung|KK|🧮
+Calculator|Kalkulator|TK|🖩
+Calendar|Kalender|SP|📅
+Calm|Tenang|KS|😌
+Camel|Unta|HW|🐪
+Camera|Kamera|TK|📷
+Camp|Berkemah / Kemah|AT|⛺
+Campaign|Kampanye|SH|📢
+Campus|Kampus|SP|🎓
+Can|Kaleng / Bisa|SH|🥫
+Canal|Kanal / Terusan|AT|🚤
+Cancel|Membatalkan|KK|❌
+Candidate|Kandidat / Calon|SP|🙋
+Candle|Lilin|SH|🕯️
+Candy|Permen|BM|🍬
+Canteen|Kantin|SP|🍽️
+Canyon|Ngarai|AT|🏜️
+Cap|Topi|SH|🧢
+Capable|Mampu / Cakap|KS|💪
+Capacity|Kapasitas / Daya Tampung|SP|📦
+Capital|Ibu Kota / Modal|AT|🏙️
+Captain|Kapten|SP|👨‍✈️
+Capture|Menangkap / Memotret|KK|📸
+Car|Mobil|SH|🚗
+Carbon|Karbon|SP|🧪
+Card|Kartu|SH|💳
+Care|Peduli / Merawat|KK|❤️
+Career|Karier|SP|💼
+Careful|Hati-hati|KS|⚠️
+Careless|Ceroboh|KS|🙈
+Cargo|Muatan / Kargo|SH|🚢
+Carpenter|Tukang Kayu|SP|🪚
+Carpet|Karpet|SH|🧶
+Carrot|Wortel|BM|🥕
+Carry|Membawa|KK|🎒
+Cart|Kereta Dorong / Troli|SH|🛒
+Cartoon|Kartun|SH|🎨
+Case|Kasus / Kotak|SH|💼
+Cash|Uang Tunai|SH|💵
+Cashier|Kasir|SP|🧾
+Castle|Kastel / Istana|AT|🏰
+Catch|Menangkap|KK|🧤
+Category|Kategori|SP|🏷️
+Caterpillar|Ulat|HW|🐛
+Cattle|Ternak Sapi|HW|🐄
+Cause|Menyebabkan / Penyebab|KK|⚡
+Caution|Peringatan / Kehati-hatian|SH|🚧
+Cave|Gua|AT|🪨
+Ceiling|Langit-langit / Plafon|AT|🏠
+Cell|Sel / Ruang Kecil|SP|🧬
+Center|Pusat / Tengah|AT|🎯
+Century|Abad|SP|⏳
+Cereal|Sereal|BM|🥣
+Ceremony|Upacara|SP|🎖️
+Certain|Pasti / Tertentu|KS|✔️
+Certificate|Sertifikat|SP|📜
+Chain|Rantai|SH|⛓️
+Chair|Kursi|SP|🪑
+
+# === D (55 Kata) ===
+Daily|Harian / Setiap Hari|SH|📆
+Dairy|Produk Susu|BM|🥛
+Dam|Bendungan|AT|🌊
+Damage|Kerusakan / Merusak|KK|💥
+Damp|Lembap|KS|💧
+Dance|Menari / Tarian|KK|💃
+Dancer|Penari|SP|🕺
+Danger|Bahaya|SH|⚠️
+Dangerous|Berbahaya|KS|🚨
+Dare|Berani / Menantang|KK|🦁
+Dark|Gelap|KS|🌑
+Data|Data|TK|📊
+Database|Basis Data|TK|🗄️
+Date|Tanggal / Kurma|SH|📅
+Daughter|Anak Perempuan|KL|👧
+Dawn|Fajar / Subuh|AT|🌅
+Day|Hari / Siang|SH|☀️
+Daylight|Cahaya Siang|AT|🌤️
+Deadline|Batas Waktu|SP|⏰
+Deaf|Tuli|KS|👂
+Deal|Kesepakatan / Menangani|KK|🤝
+Dear|Tersayang / Mahal|KS|💌
+Debate|Debat / Berdebat|SP|🎙️
+Debt|Utang|SH|💸
+Decade|Dekade / Sepuluh Tahun|SP|🗓️
+Decay|Membusuk|KK|🍂
+December|Desember|SH|❄️
+Decide|Memutuskan|KK|⚖️
+Decision|Keputusan|SH|✅
+Deck|Dek Kapal|AT|🛳️
+Declare|Menyatakan / Mendeklarasikan|KK|📢
+Decline|Menolak / Menurun|KK|📉
+Decorate|Menghias|KK|🎀
+Decrease|Mengurangi / Berkurang|KK|⬇️
+Dedicate|Mendedikasikan|KK|🏅
+Deep|Dalam|KS|🌊
+Deer|Rusa|HW|🦌
+Defeat|Mengalahkan / Kekalahan|KK|🛡️
+Defend|Membela / Mempertahankan|KK|🛡️
+Define|Mendefinisikan|KK|📖
+Definition|Definisi / Pengertian|SP|📘
+Degree|Gelar / Derajat|SP|🎓
+Delay|Menunda / Keterlambatan|KK|⏳
+Delete|Menghapus|TK|🗑️
+Delicate|Halus / Rapuh|KS|🌸
+Delight|Kesenangan / Kegembiraan|SH|😊
+Deliver|Mengantarkan / Menyampaikan|KK|🚚
+Delivery|Pengiriman|SH|📦
+Demand|Menuntut / Permintaan|KK|📈
+Democracy|Demokrasi|SP|🗳️
+Demonstrate|Mendemonstrasikan|KK|👨‍🏫
+Dentist|Dokter Gigi|SP|🦷
+Deny|Menyangkal|KK|🙅
+Depart|Berangkat|KK|🚆
+Department|Departemen / Jurusan|SP|🏢
+
+# === E (50 Kata) ===
+Eager|Antusias / Bersemangat|KS|🤩
+Ear|Telinga|SH|👂
+Early|Awal / Pagi-pagi|KS|🌄
+Earn|Menghasilkan / Memperoleh|KK|💰
+Earring|Anting|SH|💎
+Earthquake|Gempa Bumi|AT|🌋
+Ease|Kemudahan / Meredakan|SH|😌
+East|Timur|AT|🧭
+Easy|Mudah|KS|👌
+Eat|Makan|KK|🍽️
+Echo|Gema|AT|🔊
+Ecology|Ekologi|SP|🌿
+Economy|Ekonomi|SP|📈
+Edge|Tepi / Pinggir|SH|📐
+Edit|Menyunting / Mengedit|TK|✏️
+Editor|Penyunting / Editor|SP|📝
+Educate|Mendidik|KK|🎓
+Effect|Efek / Dampak|SH|✨
+Effective|Efektif|KS|🎯
+Efficient|Efisien|KS|⚡
+Effort|Usaha / Upaya|SH|💪
+Egg|Telur|BM|🥚
+Eight|Delapan|SH|8️⃣
+Either|Salah Satu|SH|🔀
+Elbow|Siku|SH|💪
+Elder|Lebih Tua / Tetua|KL|👴
+Elect|Memilih|KK|🗳️
+Election|Pemilihan Umum|SP|🏛️
+Electric|Listrik|TK|⚡
+Electricity|Listrik|TK|💡
+Electronic|Elektronik|TK|📱
+Elegant|Elegan / Anggun|KS|✨
+Element|Unsur / Elemen|SP|🧪
+Elevator|Lift|AT|🛗
+Eleven|Sebelas|SH|🔢
+Eligible|Memenuhi Syarat|KS|✅
+Eliminate|Menghilangkan|KK|❌
+Else|Lainnya|SH|➕
+Email|Surat Elektronik / Surel|TK|📧
+Embarrass|Mempermalukan|KK|😳
+Embrace|Memeluk / Merangkul|KK|🤗
+Emerge|Muncul|KK|🌅
+Emergency|Keadaan Darurat|SH|🚨
+Emotion|Emosi / Perasaan|SH|❤️
+Emphasize|Menekankan|KK|📌
+Empire|Kekaisaran / Kerajaan|SP|👑
+Employ|Mempekerjakan|KK|💼
+Employee|Karyawan / Pegawai|SP|👨‍💼
+Employer|Pemberi Kerja|SP|🏢
+Empty|Kosong|KS|🫙
+
+# === F (55 Kata) ===
+Fabric|Kain|SH|🧵
+Face|Wajah / Menghadapi|SH|🙂
+Facility|Fasilitas|AT|🏢
+Fact|Fakta|SP|📌
+Factor|Faktor|SP|🧩
+Factory|Pabrik|AT|🏭
+Fade|Memudar|KK|🌫️
+Fail|Gagal|KK|❌
+Failure|Kegagalan|SH|📉
+Fair|Adil / Pameran|KS|⚖️
+Faith|Iman / Kepercayaan|SH|🙏
+Fall|Jatuh / Musim Gugur|KK|🍂
+False|Salah / Palsu|KS|🚫
+Fame|Ketenaran|SH|🌟
+Familiar|Akrab / Tidak Asing|KS|👋
+Famous|Terkenal|KS|⭐
+Fan|Kipas Angin / Penggemar|SH|🌀
+Fancy|Mewah / Keren|KS|💎
+Fantastic|Fantastis / Luar Biasa|KS|🎉
+Far|Jauh|KS|🛣️
+Fare|Tarif / Ongkos|SH|🎫
+Farm|Pertanian / Peternakan|AT|🚜
+Farmer|Petani|SP|👨‍🌾
+Fashion|Mode / Busana|SH|👗
+Fast|Cepat / Puasa|KS|⚡
+Fasten|Mengencangkan|KK|🔒
+Fat|Gemuk / Lemak|KS|🧈
+Fate|Takdir|SH|✨
+Fault|Kesalahan|SH|⚠️
+Favor|Bantuan / Kebaikan|SH|🤝
+Favorite|Favorit / Kesukaan|KS|❤️
+Fear|Ketakutan / Takut|SH|😨
+Feast|Pesta Makan|BM|🍽️
+Feather|Bulu Burung|HW|🪶
+Feature|Fitur / Ciri Khas|TK|✨
+February|Februari|SH|📅
+Feed|Memberi Makan|KK|🥣
+Feel|Merasa / Merasakan|KK|💗
+Feeling|Perasaan|SH|💭
+Fellow|Rekan / Sesama|SH|🤝
+Female|Perempuan / Betina|SH|👩
+Fence|Pagar|AT|🏡
+Ferry|Kapal Feri|AT|⛴️
+Fertile|Subur|KS|🌱
+Festival|Festival / Perayaan|SH|🎊
+Fetch|Mengambil / Menjemput|KK|🏃
+Fever|Demam|SH|🤒
+Few|Sedikit / Beberapa|KS|🤏
+Fiber|Serat|BM|🌾
+Fiction|Fiksi / Khayalan|SP|📖
+Field|Lapangan / Bidang|AT|🏟️
+Fierce|Ganas / Sengit|KS|🐯
+Fifteen|Lima Belas|SH|🔢
+Fifty|Lima Puluh|SH|🔢
+Fight|Bertarung / Berjuang|KK|🥊
+
+# === G (40 Kata) ===
+Gadget|Gawai / Perangkat|TK|📱
+Gain|Memperoleh / Keuntungan|KK|📈
+Galaxy|Galaksi|AT|🌌
+Gallery|Galeri|AT|🖼️
+Game|Permainan|SH|🎮
+Gap|Celah / Kesenjangan|SH|↔️
+Garage|Garasi|AT|🚗
+Garbage|Sampah|SH|🗑️
+Garlic|Bawang Putih|BM|🧄
+Gas|Gas / Bensin|AT|⛽
+Gate|Gerbang|AT|🚪
+Gather|Mengumpulkan / Berkumpul|KK|👥
+Gear|Gigi Roda / Perlengkapan|TK|⚙️
+Gem|Permata|AT|💎
+Gender|Jenis Kelamin|SP|👥
+General|Umum / Jenderal|KS|📋
+Generate|Menghasilkan|KK|⚡
+Generation|Generasi|KL|👨‍👩‍👧‍👦
+Genius|Jenius|KS|🧠
+Gentle|Lembut|KS|🕊️
+Gentleman|Pria Terhormat|SH|🤵
+Genuine|Asli / Tulus|KS|💎
+Geography|Geografi|SP|🗺️
+Geometry|Geometri|SP|📐
+Gesture|Gerak Tubuh / Isyarat|SH|👋
+Get|Mendapatkan|KK|🎁
+Ghost|Hantu|SH|👻
+Giant|Raksasa|KS|🦕
+Gift|Hadiah|SH|🎁
+Ginger|Jahe|BM|🫚
+Girl|Anak Perempuan|KL|👧
+Give|Memberi|KK|🤲
+Glacier|Gletser|AT|🧊
+Glad|Senang / Gembira|KS|😊
+Glance|Melirik / Sekilas|KK|👀
+Glass|Kaca / Gelas|SH|🥛
+Globe|Bola Dunia / Globe|SP|🌍
+Gloom|Suram / Murung|SH|☁️
+Glory|Kejayaan / Kemuliaan|SH|🏆
+Glove|Sarung Tangan|SH|🧤
+
+# === H (45 Kata) ===
+Habit|Kebiasaan|SH|🔄
+Habitat|Habitat / Tempat Tinggal Hewan|AT|🌿
+Hair|Rambut|SH|💇
+Half|Setengah|SH|½
+Hall|Aula / Lorong|AT|🏛️
+Hammer|Palu|SH|🔨
+Hand|Tangan|SH|✋
+Handbag|Tas Tangan|SH|👜
+Handbook|Buku Panduan|SP|📘
+Handkerchief|Sapu Tangan|SH|🧻
+Handle|Menangani / Pegangan|KK|🚪
+Handsome|Tampan|KS|😎
+Handwriting|Tulisan Tangan|SP|✍️
+Hang|Menggantung|KK|🧥
+Happen|Terjadi|KK|⚡
+Harbor|Pelabuhan|AT|⚓
+Hard|Keras / Sulit|KS|🪨
+Hardware|Perangkat Keras|TK|🖥️
+Harm|Bahaya / Merugikan|KK|⚠️
+Harmony|Harmoni / Keselarasan|SH|🎶
+Harvest|Panen / Memanen|AT|🌾
+Haste|Ketergesaan|SH|💨
+Hat|Topi|SH|👒
+Hatch|Menetas|KK|🐣
+Hate|Membenci|KK|😠
+Have|Memiliki|KK|🤲
+Hawk|Elang Alap-alap|HW|🦅
+Hay|Jerami|AT|🌾
+Hazard|Bahaya / Risiko|SH|☢️
+Head|Kepala / Pemimpin|SH|🗣️
+Headache|Sakit Kepala|SH|🤕
+Headline|Judul Utama|SP|📰
+Headphone|Headphone / Penyimak Kepala|TK|🎧
+Heal|Menyembuhkan / Sembuh|KK|🩹
+Health|Kesehatan|SH|💚
+Heap|Tumpukan|SH|📦
+Hear|Mendengar|KK|👂
+Heart|Hati / Jantung|SH|❤️
+Heat|Panas / Memanaskan|AT|🔥
+Heaven|Surga / Langit|AT|☁️
+Heavy|Berat|KS|🏋️
+Hedgehog|Landak Kecil|HW|🦔
+Heel|Tumit|SH|👠
+Height|Tinggi / Ketinggian|SP|📏
+Helicopter|Helikopter|TK|🚁
+
+# === I (45 Kata) ===
+Ice|Es|AT|🧊
+Icon|Ikon / Simbol|TK|🖼️
+Idea|Ide / Gagasan|SP|💡
+Ideal|Ideal / Sempurna|KS|🌟
+Identify|Mengidentifikasi|KK|🔎
+Identity|Identitas|SH|🪪
+Idiom|Idiom / Ungkapan|SP|💬
+Idle|Menganggur / Diam|KS|🛋️
+Ignore|Mengabaikan|KK|🙈
+Ill|Sakit|KS|🤒
+Illegal|Ilegal / Melanggar Hukum|KS|🚫
+Illness|Penyakit|SH|🏥
+Illustrate|Mengilustrasikan|KK|🎨
+Image|Gambar / Citra|TK|🖼️
+Imagination|Imajinasi|SP|✨
+Imitate|Meniru|KK|🪞
+Immediate|Segera / Langsung|KS|⚡
+Immense|Sangat Besar|KS|🏔️
+Immune|Kebal|KS|🛡️
+Impact|Dampak / Pengaruh|SH|💥
+Impatient|Tidak Sabar|KS|⏱️
+Implement|Menerapkan|KK|⚙️
+Imply|Menyiratkan|KK|💭
+Import|Mengimpor|KK|🚢
+Impose|Memaksakan / Menerapkan|KK|⚖️
+Impossible|Mustahil / Tidak Mungkin|KS|🚫
+Impress|Mengesankan|KK|🤩
+Impression|Kesan|SH|✨
+Improve|Meningkatkan / Memperbaiki|KK|📈
+Improvement|Peningkatan / Perbaikan|SP|🚀
+Impulse|Dorongan Hati|SH|⚡
+Inbox|Kotak Masuk|TK|📥
+Inch|Inci|SP|📏
+Incident|Kejadian / Insiden|SH|📰
+Include|Menyertakan / Termasuk|KK|➕
+Income|Pendapatan / Penghasilan|SH|💵
+Increase|Meningkatkan / Bertambah|KK|📈
+Incredible|Luar Biasa / Sulit Dipercaya|KS|🤯
+Indeed|Memang / Sungguh|SH|✔️
+Independent|Mandiri / Merdeka|KS|🦅
+Index|Indeks / Daftar|SP|📑
+Indicate|Menunjukkan|KK|👉
+Individual|Individu / Perorangan|SH|👤
+Indoor|Di Dalam Ruangan|KS|🏠
+Industry|Industri|SP|🏭
+
+# === J (20 Kata) ===
+Jacket|Jaket|SH|🧥
+Jail|Penjara|AT|🏛️
+Jam|Selai / Kemacetan|BM|🍓
+January|Januari|SH|📅
+Jar|Toples|SH|🫙
+Jaw|Rahang|SH|🦴
+Jazz|Musik Jazz|SH|🎷
+Jealous|Cemburu / Iri|KS|😒
+Jeans|Celana Jins|SH|👖
+Jelly|Jeli / Agar-agar|BM|🍮
+Jellyfish|Ubur-ubur|HW|🪼
+Jet|Pesawat Jet|TK|✈️
+Jewel|Permata / Perhiasan|SH|💎
+Jewelry|Perhiasan|SH|💍
+Job|Pekerjaan|SP|💼
+Jog|Lari Santai / Joging|KK|🏃
+Join|Bergabung|KK|🤝
+Joint|Sendi / Bersama|SH|🔗
+Joke|Lelucon / Bercanda|SH|😂
+Journal|Jurnal / Catatan Harian|SP|📓
+
+# === K (20 Kata) ===
+Kangaroo|Kanguru|HW|🦘
+Kayak|Kayak / Perahu Kano|AT|🛶
+Keen|Antusias / Tajam|KS|✨
+Keep|Menyimpan / Menjaga|KK|🔐
+Kettle|Ceret / Teko|SH|🫖
+Key|Kunci|SH|🔑
+Kick|Menendang|KK|⚽
+Kid|Anak Kecil|KL|🧒
+Kidney|Ginjal|SP|🫀
+Kill|Membunuh|KK|🚫
+Kilogram|Kilogram|SP|⚖️
+Kilometer|Kilometer|SP|📏
+Kind|Baik Hati / Jenis|KS|💖
+Kindergarten|Taman Kanak-kanak (TK)|SP|🏫
+King|Raja|SP|👑
+Kingdom|Kerajaan|AT|🏰
+Kiss|Mencium / Ciuman|KK|😘
+Kitchen|Dapur|AT|🍳
+Kite|Layang-layang|SH|🪁
+Kitten|Anak Kucing|HW|🐱
+
+# === L (45 Kata) ===
+Label|Label / Tanda|SH|🏷️
+Labor|Tenaga Kerja / Kerja Keras|SP|👷
+Laboratory|Laboratorium|SP|🔬
+Lace|Renda / Tali Sepatu|SH|👟
+Lack|Kekurangan|SH|📉
+Ladder|Tangga|SH|🪜
+Lady|Wanita / Nyonya|SH|👩
+Lagoon|Laguna|AT|🏝️
+Lake|Danau|AT|🏞️
+Lamb|Anak Domba|HW|🐑
+Lamp|Lampu|SH|💡
+Land|Tanah / Mendarat|AT|🌍
+Landing|Pendaratan|SH|🛬
+Landscape|Pemandangan Alam|AT|🏞️
+Lane|Jalur / Gang|AT|🛣️
+Lantern|Lentera|SH|🏮
+Lap|Pangkuan / Putaran|SH|🏁
+Laptop|Laptop|TK|💻
+Large|Besar / Luas|KS|📦
+Laser|Laser|TK|🔦
+Last|Terakhir / Bertahan|KS|🏁
+Late|Terlambat|KS|⏰
+Lately|Akhir-akhir Ini|SH|🗓️
+Later|Nanti / Kemudian|SH|⏳
+Laugh|Tertawa|KK|😂
+Laughter|Tawa|SH|😄
+Launch|Meluncurkan|KK|🚀
+Laundry|Cucian Baju|SH|🧺
+Lava|Lava / Lahar|AT|🌋
+Law|Hukum / Undang-undang|SP|⚖️
+Lawn|Halaman Rumput|AT|🌿
+Lawyer|Pengacara|SP|👨‍⚖️
+Lay|Meletakkan / Berbaring|KK|🛏️
+Layer|Lapisan|SP|🍰
+Lazy|Malas|KS|😴
+Lead|Memimpin / Timah|KK|🧭
+Leader|Pemimpin|SP|👑
+Leadership|Kepemimpinan|SP|🌟
+Leaf|Daun|AT|🍃
+League|Liga / Persekutuan|SH|🏆
+Leak|Bocor / Kebocoran|KK|💧
+Lean|Bersandar / Ramping|KK|🧍
+Leap|Melompat Jauh|KK|🦘
+Learner|Pelajar / Pembelajar|SP|🎓
+Leather|Kulit (Bahan)|SH|👜
+
+# === M (55 Kata) ===
+Machine|Mesin|TK|⚙️
+Magazine|Majalah|SP|📰
+Magic|Sihir / Keajaiban|SH|🪄
+Magnet|Magnet|SP|🧲
+Magnificent|Megah / Luar Biasa|KS|🏰
+Mail|Surat / Pos|SH|✉️
+Mailbox|Kotak Surat|SH|📬
+Main|Utama|KS|⭐
+Maintain|Memelihara / Menjaga|KK|🔧
+Major|Utama / Jurusan Kuliah|SP|🎓
+Majority|Mayoritas / Sebagian Besar|SH|👥
+Make|Membuat|KK|🛠️
+Makeup|Riasan Wajah|SH|💄
+Male|Laki-laki / Jantan|SH|👨
+Mall|Mal / Pusat Perbelanjaan|AT|🏬
+Mammal|Mamalia|HW|🐋
+Man|Pria / Manusia|SH|👨
+Manage|Mengelola / Mengatur|KK|📋
+Management|Manajemen / Pengelolaan|SP|📊
+Manager|Manajer|SP|👨‍💼
+Manner|Tata Krama / Cara|SH|🙇
+Manual|Manual / Buku Petunjuk|SP|📘
+Manufacture|Memproduksi|KK|🏭
+Many|Banyak|KS|🔢
+Map|Peta|AT|🗺️
+Marathon|Maraton|SH|🏃
+Marble|Marmer / Kelereng|SH|🔮
+March|Maret / Berbaris|SH|📅
+Margin|Batas / Pinggiran|SP|📄
+Marine|Kelautan / Laut|AT|🐠
+Mark|Tanda / Nilai|SP|✔️
+Market|Pasar|AT|🛒
+Marriage|Pernikahan|KL|💍
+Marry|Menikah|KK|💒
+Mars|Planet Mars|AT|🪐
+Marsh|Rawa|AT|🌿
+Marvelous|Menakjubkan|KS|🤩
+Mask|Masker / Topeng|SH|😷
+Mass|Massa / Berat|SP|⚖️
+Massive|Sangat Besar / Masif|KS|🏔️
+Master|Menguasai / Ahli|KK|🎓
+Match|Pertandingan / Cocok / Korek Api|SH|🔥
+Mate|Teman / Pasangan|SH|🤝
+Material|Bahan / Materi|SP|🧱
+Math|Matematika|SP|➕
+Matter|Masalah / Materi|SP|⚛️
+Mature|Dewasa / Matang|KS|🌳
+Maximum|Maksimum / Tertinggi|KS|⬆️
+May|Mei / Boleh|SH|📅
+Maybe|Mungkin|SH|🤔
+Mayor|Wali Kota|SP|🏛️
+Meadow|Padang Rumput|AT|🌼
+Meal|Hidangan / Makanan|BM|🍱
+Mean|Berarti / Pelit|KK|💬
+Meaning|Makna / Arti|SP|📖
+
+# === N (35 Kata) ===
+Nail|Kuku / Paku|SH|🔨
+Name|Nama|SH|🪪
+Nap|Tidur Siang Sebentar|SH|😴
+Napkin|Serbet|BM|🧻
+Narrate|Menceritakan / Menarasikan|KK|📖
+Narrow|Sempit|KS|↔️
+Nation|Bangsa / Negara|AT|🏳️
+National|Nasional|KS|🏛️
+Native|Asli / Penduduk Asli|KS|🌍
+Natural|Alami|KS|🌿
+Naughty|Nakal|KS|😜
+Navigate|Menavigasi / Mengarahkan|KK|🧭
+Navy|Angkatan Laut / Biru Dongker|SP|⚓
+Near|Dekat|KS|📍
+Nearby|Di Dekat Sini|SH|🗺️
+Nearly|Hampir|SH|🤏
+Neat|Rapi|KS|✨
+Necessary|Perlu / Penting|KS|✔️
+Neck|Leher|SH|🦒
+Necklace|Kalung|SH|📿
+Need|Membutuhkan / Kebutuhan|KK|🤲
+Needle|Jarum|SH|🪡
+Negative|Negatif|KS|➖
+Neglect|Mengabaikan|KK|🙈
+Neighbor|Tetangga|SH|🏘️
+Neighborhood|Lingkungan Tetangga|AT|🏡
+Neither|Tidak Keduanya|SH|🚫
+Nephew|Keponakan Laki-laki|KL|👦
+Nerve|Saraf / Keberanian|SP|🧠
+Nervous|Gugup / Cemas|KS|😬
+Nest|Sarang Burung|HW|🪺
+Net|Jaring / Bersih|SH|🥅
+Neutral|Netral|KS|⚖️
+Never|Tidak Pernah|SH|🚫
+New|Baru|KS|🆕
+
+# === O (35 Kata) ===
+Oak|Pohon Ek|AT|🌳
+Oar|Dayung|AT|🚣
+Oat|Gandum / Oat|BM|🥣
+Obey|Mematuhi / Taat|KK|🫡
+Object|Benda / Objek|SP|📦
+Objective|Tujuan / Objektif|SP|🎯
+Obligation|Kewajiban|SH|📜
+Observe|Mengamati|KK|🔭
+Obstacle|Rintangan / Hambatan|SH|🚧
+Obtain|Memperoleh|KK|🤲
+Obvious|Jelas / Nyata|KS|👀
+Occasion|Kesempatan / Acara|SH|🎉
+Occupy|Menempati|KK|🏠
+Occur|Terjadi|KK|⚡
+October|Oktober|SH|📅
+Octopus|Gurita|HW|🐙
+Odd|Ganjil / Aneh|KS|❓
+Odor|Bau / Aroma|SH|👃
+Offend|Menyinggung|KK|😣
+Offer|Menawarkan / Tawaran|KK|🎁
+Office|Kantor|SP|🏢
+Officer|Petugas / Perwira|SP|👮
+Official|Resmi / Pejabat|KS|🏛️
+Offline|Luring / Tidak Terhubung|TK|📴
+Often|Sering|SH|🔁
+Oil|Minyak|BM|🛢️
+Okay|Baik / Oke|SH|👌
+Old|Tua / Lama|KS|👴
+Olive|Zaitun|BM|🫒
+Omelet|Telur Dadar|BM|🍳
+Once|Sekali / Pernah|SH|1️⃣
+Onion|Bawang Merah / Bombay|BM|🧅
+Online|Daring / Terhubung Internet|TK|🌐
+Only|Hanya|SH|☝️
+Open|Membuka / Terbuka|KK|📂
+
+# === P (65 Kata) ===
+Pace|Langkah / Kecepatan|SH|🏃
+Pack|Mengemas / Bungkus|KK|🎒
+Package|Paket / Kemasan|SH|📦
+Packet|Bungkusan Kecil|SH|🛍️
+Paddle|Dayung / Mendayung|AT|🛶
+Page|Halaman|SP|📄
+Pain|Rasa Sakit|SH|🤕
+Painful|Menyakitkan|KS|😣
+Paint|Cat / Melukis|KK|🎨
+Painter|Pelukis|SP|👨‍🎨
+Painting|Lukisan|SP|🖼️
+Pair|Sepasang|SH|👟
+Palace|Istana|AT|🏰
+Pale|Pucat|KS|😶
+Palm|Telapak Tangan / Pohon Palem|AT|🌴
+Pan|Wajan / Panci|SH|🍳
+Pancake|Panekuk|BM|🥞
+Panel|Panel / Papan|TK|🎛️
+Panic|Panik|KK|😱
+Pants|Celana Panjang|SH|👖
+Papaya|Pepaya|BM|🥭
+Paper|Kertas|SP|📄
+Parachute|Parasut|SH|🪂
+Parade|Parade / Pawai|SH|🎉
+Paradise|Surga / Firdaus|AT|🏝️
+Paragraph|Paragraf|SP|📝
+Parallel|Sejajar / Paralel|SP|⏸️
+Parcel|Bingkisan / Paket|SH|📦
+Pardon|Maaf / Memaafkan|SH|🙏
+Parent|Orang Tua|KL|👨‍👩‍👧
+Park|Taman / Memarkir|AT|🌳
+Parking|Parkir|AT|🅿️
+Parliament|Parlemen|SP|🏛️
+Parrot|Burung Beo / Kakaktua|HW|🦜
+Part|Bagian|SH|🧩
+Participate|Berpartisipasi|KK|🙋
+Particle|Partikel|SP|⚛️
+Particular|Tertentu / Khusus|KS|📌
+Partner|Mitra / Rekan|SH|🤝
+Party|Pesta / Partai|SH|🥳
+Pass|Melewati / Lulus|KK|✅
+Passage|Lorong / Kutipan Teks|SP|📖
+Passenger|Penumpang|SH|🚌
+Passion|Semangat / Gairah|SH|🔥
+Passport|Paspor|SH|🛂
+Password|Kata Sandi|TK|🔐
+Past|Masa Lalu / Lewat|SH|⏪
+Pasta|Pasta|BM|🍝
+Paste|Menempelkan / Pasta|TK|📋
+Pastry|Kue Kering / Pastri|BM|🥐
+Pat|Menepuk Lembut|KK|👋
+Patch|Tambalan / Sebidang|SH|🩹
+Path|Jalan Setapak / Jalur|AT|🛤️
+Patience|Kesabaran|SH|🕊️
+Pattern|Pola / Corak|SP|🔷
+Pause|Jeda / Berhenti Sebentar|TK|⏸️
+Pavement|Trotoar|AT|🚶
+Paw|Cakar / Telapak Hewan|HW|🐾
+Pay|Membayar|KK|💳
+Payment|Pembayaran|SH|💵
+Pea|Kacang Polong|BM|🫛
+Peace|Kedamaian|SH|☮️
+Peaceful|Damai / Tenang|KS|🕊️
+Peach|Buah Persik|BM|🍑
+Peacock|Burung Merak|HW|🦚
+
+# === Q (15 Kata) ===
+Quail|Burung Puyuh|HW|🐦
+Quake|Guncangan / Gempa|AT|🌋
+Qualification|Kualifikasi / Keahlian|SP|🎓
+Qualify|Memenuhi Syarat|KK|✅
+Quantity|Kuantitas / Jumlah|SP|🔢
+Quarrel|Bertengkar / Pertengkaran|KK|😠
+Quarter|Seperempat|SP|¼
+Quartz|Kuarsa|AT|💎
+Queen|Ratu|SP|👸
+Query|Pertanyaan / Permintaan Data|TK|🔍
+Quest|Pencarian / Misi|SH|🗺️
+Queue|Antrean / Mengantre|SH|🚶
+Quiet|Tenang / Sunyi|KS|🤫
+Quilt|Selimut Tebal|SH|🛏️
+Quit|Berhenti / Keluar|KK|🚪
+
+# === R (55 Kata) ===
+Race|Balapan / Ras|SH|🏁
+Radar|Radar|TK|📡
+Radiation|Radiasi|SP|☢️
+Radio|Radio|TK|📻
+Radish|Lobak|BM|🥕
+Raft|Rakit|AT|🛶
+Rag|Kain Lap|SH|🧹
+Rage|Amarah Besar|SH|😡
+Rail|Rel Kereta|AT|🛤️
+Railway|Jalur Kereta Api|AT|🚆
+Rain|Hujan|AT|🌧️
+Raincoat|Jas Hujan|SH|🧥
+Rainy|Berhujan / Musim Hujan|KS|☔
+Raise|Mengangkat / Membesarkan|KK|⬆️
+Raisin|Kismis|BM|🍇
+Rake|Penggaruk Taman|AT|🧹
+Rally|Pertemuan / Reli|SH|📣
+Ramp|Jalan Miring|AT|📐
+Ranch|Peternakan Luas|AT|🐎
+Random|Acak|KS|🎲
+Range|Rentang / Jangkauan|SP|📏
+Rank|Peringkat|SP|🏅
+Rapid|Cepat / Pesat|KS|⚡
+Rare|Langka / Jarang|KS|💎
+Rash|Ruam Kulit / Gegabah|SH|🩹
+Raspberry|Frambos|BM|🍓
+Rat|Tikus Besar|HW|🐀
+Rate|Tingkat / Tarif / Menilai|SP|📊
+Rather|Agak / Lebih Suka|SH|🤔
+Ratio|Rasio / Perbandingan|SP|📐
+Raw|Mentah|KS|🥩
+Ray|Sinar / Ikan Pari|AT|☀️
+Razor|Pisau Cukur|SH|🪒
+Reach|Mencapai / Meraih|KK|🙌
+React|Bereaksi|KK|⚡
+Reaction|Reaksi|SP|🧪
+Read|Membaca|KK|📖
+Reader|Pembaca|SP|👓
+Ready|Siap|KS|✅
+Real|Nyata / Asli|KS|💎
+Realize|Menyadari|KK|💡
+Really|Sungguh / Benar-benar|SH|😮
+Realm|Wilayah / Alam|AT|🏰
+Reap|Menuai / Memanen|KK|🌾
+Rear|Bagian Belakang|SH|🔙
+Reason|Alasan / Akal|SP|🧠
+Reasonable|Masuk Akal / Wajar|KS|⚖️
+Rebel|Memberontak / Pemberontak|KK|✊
+Rebuild|Membangun Kembali|KK|🏗️
+Recall|Mengingat Kembali|KK|🧠
+Receipt|Struk / Kwitansi|SH|🧾
+Receive|Menerima|KK|📥
+Recent|Baru-baru Ini / Terkini|KS|🕒
+Reception|Resepsi / Penerimaan|SH|🏨
+Recipe|Resep Masakan|BM|📖
+
+# === S (75 Kata) ===
+Sack|Karung|SH|🎒
+Sacred|Suci / Sakral|KS|✨
+Sacrifice|Pengorbanan / Mengorbankan|KK|❤️
+Sad|Sedih|KS|😢
+Saddle|Pelana Kuda|HW|🐎
+Safe|Aman / Brankas|KS|🔒
+Safety|Keselamatan / Keamanan|SH|🦺
+Sail|Berlayar / Layar Kapal|KK|⛵
+Sailor|Pelaut|SP|👨‍✈️
+Salad|Salad|BM|🥗
+Salary|Gaji|SP|💵
+Sale|Penjualan / Diskon|SH|🏷️
+Salmon|Ikan Salmon|BM|🐟
+Salt|Garam|BM|🧂
+Salty|Asin|KS|🥨
+Salute|Memberi Hormat|KK|🫡
+Same|Sama|KS|🟰
+Sample|Sampel / Contoh|SP|🧪
+Sand|Pasir|AT|🏖️
+Sandal|Sandal|SH|🩴
+Sandwich|Roti Lapis|BM|🥪
+Sane|Waras / Sehat Akal|KS|🧠
+Sanitary|Bersih / Higienis|KS|🧼
+Satellite|Satelit|TK|🛰️
+Satisfaction|Kepuasan|SH|😌
+Satisfy|Memuaskan|KK|😊
+Saturday|Sabtu|SH|📅
+Sauce|Saus|BM|🥫
+Saucer|Piring Kecil / Lepek|SH|☕
+Sausage|Sosis|BM|🌭
+Save|Menyimpan / Menyelamatkan|KK|💾
+Saving|Tabungan|SH|🐷
+Saw|Gergaji / Melihat (V2)|SH|🪚
+Say|Mengatakan|KK|💬
+Scale|Timbangan / Skala / Sisik|SP|⚖️
+Scan|Memindai|TK|📱
+Scanner|Pemindai|TK|🖨️
+Scar|Bekas Luka|SH|🩹
+Scarce|Langka / Kurang|KS|📉
+Scare|Menakuti|KK|👻
+Scarf|Syal / Selendang|SH|🧣
+Scary|Menyeramkan|KS|😱
+Scatter|Menyebarkan / Berserakan|KK|🍃
+Scene|Adegan / Pemandangan|SH|🎬
+Scenery|Pemandangan Alam|AT|🏞️
+Scent|Aroma / Wangi|SH|🌸
+Schedule|Jadwal|SP|📅
+Scheme|Skema / Rencana|SP|📋
+Scholar|Cendekiawan / Sarjana|SP|🎓
+Scholarship|Beasiswa|SP|🏆
+Scissors|Gunting|SP|✂️
+Scooter|Skuter|SH|🛴
+Scope|Ruang Lingkup|SP|🔭
+Score|Skor / Nilai|SP|🏆
+Scout|Pramuka|SP|🏕️
+Scramble|Mengacak / Berebut|KK|🍳
+Scrap|Sisa / Potongan Kecil|SH|♻️
+Scratch|Menggaruk / Goresan|KK|🐾
+Scream|Berteriak|KK|😱
+Screen|Layar|TK|🖥️
+Screw|Sekrup|SH|🔩
+Script|Naskah / Skrip Kode|TK|📜
+Scroll|Menggulir / Gulungan|TK|🖱️
+Scrub|Menggosok|KK|🧽
+Sculpture|Patung / Seni Pahat|SP|🗿
+Sea|Laut|AT|🌊
+Seafood|Makanan Laut|BM|🦐
+Seal|Anjing Laut / Segel|HW|🦭
+Search|Mencari / Pencarian|KK|🔍
+Season|Musim / Membumbui|AT|🍂
+Seat|Tempat Duduk|SH|💺
+Second|Kedua / Detik|SH|⏱️
+Secret|Rahasia|SH|🤫
+Secretary|Sekretaris|SP|👩‍💼
+Section|Bagian / Seksi|SP|📑
+
+# === T (55 Kata) ===
+Table|Meja / Tabel|SP|🪑
+Tablet|Tablet / Pil Obat|TK|📱
+Tackle|Menangani / Menjegat|KK|🏈
+Tact|Kebijaksanaan / Kepekaan|SH|🤝
+Tag|Label / Menandai|TK|🏷️
+Tail|Ekor|HW|🦊
+Tailor|Penjahit|SP|🧵
+Take|Mengambil|KK|🤲
+Tale|Kisah / Dongeng|SP|📖
+Talent|Bakat|SP|🌟
+Talk|Berbicara / Obrolan|KK|🗣️
+Tall|Tinggi|KS|🦒
+Tame|Jinak / Menjinakkan|KS|🐕
+Tan|Cokelat Sawo Matang|KS|☀️
+Tank|Tangki / Tank|SH|🛢️
+Tap|Keran Air / Mengetuk|KK|🚰
+Tape|Selotip / Pita Rekaman|SP|📼
+Target|Target / Sasaran|SH|🎯
+Task|Tugas|SP|📋
+Taste|Rasa / Mencicipi|KK|👅
+Tasty|Lezat / Enak|KS|😋
+Taught|Mengajar (V2/V3)|KK|👨‍🏫
+Tax|Pajak|SP|🧾
+Taxi|Taksi|SH|🚕
+Tea|Teh|BM|🍵
+Teach|Mengajar|KK|👩‍🏫
+Team|Tim / Regu|SH|👥
+Teamwork|Kerja Sama Tim|SP|🤝
+Tear|Air Mata / Merobek|SH|💧
+Tease|Menggoda / Mengejek|KK|😜
+Technical|Teknis|TK|⚙️
+Technique|Teknik / Metode|SP|🛠️
+Teenager|Remaja|KL|🧑
+Teeth|Gigi (Jamak)|SH|🦷
+Telegram|Telegram|TK|📨
+Telephone|Telepon|TK|☎️
+Telescope|Teleskop|SP|🔭
+Television|Televisi|TK|📺
+Tell|Memberitahu / Menceritakan|KK|🗣️
+Temper|Emosi / Watak|SH|😠
+Temperature|Suhu / Temperatur|SP|🌡️
+Temple|Candi / Kuil|AT|🛕
+Temporary|Sementara|KS|⏳
+Tempt|Menggoda|KK|🍰
+Ten|Sepuluh|SH|🔟
+Tenant|Penyewa|SH|🏠
+Tend|Cenderung / Merawat|KK|🌱
+Tender|Empuk / Lembut|KS|🥩
+Tennis|Tenis|SH|🎾
+Tense|Tegang / Bentuk Waktu (Grammar)|SP|📘
+Tent|Tenda|AT|⛺
+Term|Istilah / Semester|SP|📅
+Terminal|Terminal|AT|🚌
+Terrible|Mengerikan / Sangat Buruk|KS|😨
+Terrific|Hebat / Luar Biasa|KS|🤩
+
+# === U (25 Kata) ===
+Ugly|Jelek / Buruk Rupa|KS|👹
+Ultimate|Terakhir / Paling Utama|KS|🏆
+Ultra|Sangat / Ekstrem|KS|⚡
+Unable|Tidak Mampu|KS|🚫
+Unaware|Tidak Menyadari|KS|🙈
+Uncertain|Tidak Pasti|KS|❓
+Uncle|Paman|KL|👨
+Uncomfortable|Tidak Nyaman|KS|😣
+Uncommon|Tidak Umum / Jarang|KS|💎
+Unconscious|Tidak Sadar / Pingsan|KS|😵
+Under|Di Bawah|SH|⬇️
+Underground|Bawah Tanah|AT|🚇
+Underline|Menggarisbawahi|SP|✏️
+Underneath|Di Bagian Bawah|SH|⬇️
+Undertake|Melaksanakan / Menjalankan|KK|🛠️
+Undo|Membatalkan (Undo)|TK|↩️
+Uneasy|Gelisah / Kurang Nyaman|KS|😟
+Unemployed|Menganggur|SP|💼
+Unequal|Tidak Setara|KS|⚖️
+Uneven|Tidak Rata|KS|〰️
+Unexpected|Tak Terduga|KS|😮
+Unfair|Tidak Adil|KS|⚖️
+Unfold|Membuka Lipatan / Terungkap|KK|📖
+Unfortunate|Malang / Disayangkan|KS|😔
+Uniform|Seragam|SP|👔
+
+# === V (25 Kata) ===
+Vacant|Kosong / Lowong|KS|🚪
+Vaccine|Vaksin|SP|💉
+Vacuum|Ruang Hampa / Penyedot Debu|TK|🧹
+Vague|Samar / Tidak Jelas|KS|🌫️
+Vain|Sia-sia / Sombong|KS|🪞
+Valid|Sah / Berlaku|KS|✅
+Valley|Lembah|AT|🏞️
+Valuable|Berharga / Bernilai|KS|💎
+Value|Nilai / Menghargai|SH|⭐
+Valve|Katup|TK|⚙️
+Van|Mobil Van|SH|🚐
+Vanilla|Vanila|BM|🍦
+Vanish|Menghilang / Lenyap|KK|💨
+Vapor|Uap|AT|☁️
+Variable|Variabel / Berubah-ubah|SP|🔢
+Variety|Keberagaman / Variasi|SH|🌈
+Various|Berbagai Macam|KS|🎨
+Varnish|Pernis|SH|🖌️
+Vary|Bervariasi / Berbeda-beda|KK|🔀
+Vase|Vas Bunga|SH|🏺
+Vast|Sangat Luas|KS|🌌
+Vault|Brankas / Melompat|AT|🏦
+Vector|Vektor|SP|📐
+Vehicle|Kendaraan|SH|🚗
+Veil|Kerudung / Cadar|SH|🧕
+
+# === W (40 Kata) ===
+Waffle|Wafel|BM|🧇
+Wage|Upah / Gaji|SP|💵
+Wagon|Gerobak / Kereta|SH|🛒
+Waist|Pinggang|SH|🧍
+Wait|Menunggu|KK|⏳
+Waiter|Pelayan Restoran|SP|🍽️
+Wake|Bangun Tidur|KK|⏰
+Walk|Berjalan|KK|🚶
+Wall|Dinding / Tembok|AT|🧱
+Wallet|Dompet|SH|👛
+Walnut|Kacang Kenari|BM|🌰
+Wander|Berkelana / Mengembara|KK|🧭
+Want|Ingin / Menginginkan|KK|🤲
+War|Perang|SH|⚔️
+Wardrobe|Lemari Pakaian|SH|🚪
+Warehouse|Gudang|AT|🏭
+Warm|Hangat|KS|☀️
+Warmth|Kehangatan|SH|🔥
+Warn|Memperingatkan|KK|⚠️
+Warning|Peringatan|SH|🚨
+Warranty|Garansi|SH|📜
+Warrior|Pejuang / Ksatria|SP|🛡️
+Wash|Mencuci|KK|🧼
+Wasp|Tawon|HW|🐝
+Waste|Limbah / Membuang-buang|KK|🗑️
+Watch|Jam Tangan / Menonton|KK|⌚
+Water|Air / Menyiram|AT|💧
+Waterfall|Air Terjun|AT|🏞️
+Waterproof|Tahan Air|KS|☔
+Wave|Ombak / Melambai|AT|🌊
+Wax|Lilin (Bahan)|SH|🕯️
+Way|Jalan / Cara|SH|🛣️
+Weak|Lemah|KS|🔋
+Wealth|Kekayaan|SH|💰
+Wealthy|Kaya Raya|KS|💎
+Weapon|Senjata|SH|🛡️
+Wear|Memakai (Pakaian)|KK|👕
+Weather|Cuaca|AT|⛅
+Weave|Menenun / Menganyam|KK|🧶
+Wedding|Pernikahan|KL|💒
+
+# === X, Y, Z (25 Kata) ===
+Xenon|Gas Xenon|SP|🧪
+Xerox|Fotokopi|SP|🖨️
+Xylem|Xilem (Pembuluh Tumbuhan)|SP|🌿
+Yacht|Kapal Pesiar|AT|🛥️
+Yak|Sapi Yak|HW|🐃
+Yam|Ubi Jalar|BM|🍠
+Yard|Halaman / Satuan Yard|AT|🏡
+Yarn|Benang Rajut|SH|🧶
+Yawn|Menguap|KK|🥱
+Year|Tahun|SH|📅
+Yearly|Tahunan|KS|🗓️
+Yeast|Ragi|BM|🍞
+Yell|Berteriak|KK|📢
+Yes|Ya|SH|✅
+Yet|Belum / Namun|SH|⏳
+Yield|Menghasilkan / Mengalah|KK|🌾
+Yoga|Yoga|SH|🧘
+Yogurt|Yoghurt|BM|🥛
+Yolk|Kuning Telur|BM|🥚
+Youth|Masa Muda / Pemuda|KL|🧑
+Zeal|Semangat Membara|SH|🔥
+Zenith|Puncak / Titik Tertinggi|AT|🌟
+Zinc|Seng (Logam)|SP|🧪
+Zip|Ritsleting / Mengompres File|TK|🗜️
+Zipper|Ritsleting|SH|🧥
+Zodiac|Zodiak|SH|✨
+Zone|Zona / Wilayah|AT|🗺️
+Zoom|Memperbesar Tampilan|TK|🔍
+Zucchini|Zukini / Timun Jepang|BM|🥒
+Zoology|Zoologi (Ilmu Hewan)|SP|🐾
+`;
+
+    /**
+     * Mengubah data kosakata ringkas menjadi format objek penuh yang kompatibel
+     * dengan kartu kamus, fitur suara, modal contoh kalimat, dan kuis.
+     */
+    function parseExtendedDictionary() {
+      const results = [];
+      try {
+        const lines = EXTENDED_DICTIONARY_RAW.split("\n");
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line || line.startsWith("#")) continue;
+          const parts = line.split("|");
+          if (parts.length < 3) continue;
+
+          const en = parts[0].trim();
+          const id = parts[1].trim();
+          const code = parts[2].trim();
+          const emoji = (parts[3] || "📘").trim();
+          const category = CATEGORY_CODE_MAP[code] || "Sehari-hari";
+          const lowerEn = en.toLowerCase();
+          const lowerId = id.split("/")[0].trim().toLowerCase();
+
+          // Buat contoh kalimat yang natural sesuai kategori kata
+          let exEn = `We often use the word "${en}" in everyday English conversation.`;
+          let exId = `Kita sering menggunakan kata "${id}" dalam percakapan Bahasa Inggris sehari-hari.`;
+          let tip = "Klik tombol Dengar untuk melatih pelafalan kata ini dengan jelas.";
+
+          if (code === "KK") {
+            exEn = `Please try to ${lowerEn} carefully and confidently.`;
+            exId = `Silakan coba untuk ${lowerId} dengan hati-hati dan percaya diri.`;
+            tip = "Termasuk Kata Kerja (Verb) — dapat berubah bentuk sesuai waktu (tenses).";
+          } else if (code === "KS") {
+            exEn = `Everything looks very ${lowerEn} today.`;
+            exId = `Semuanya terlihat sangat ${lowerId} hari ini.`;
+            tip = "Termasuk Kata Sifat (Adjective) — biasa diletakkan sebelum kata benda atau setelah to be.";
+          } else if (code === "HW") {
+            exEn = `We learned interesting facts about the ${lowerEn} in science class.`;
+            exId = `Kami mempelajari fakta menarik tentang ${lowerId} di kelas sains.`;
+            tip = "Kosakata dunia hewan — cocok dilatih dengan fitur Kuis Seru!";
+          } else if (code === "BM") {
+            exEn = `Fresh ${lowerEn} is very popular and enjoyable to eat.`;
+            exId = `${id.split("/")[0].trim()} yang segar sangat populer dan nikmat disantap.`;
+            tip = "Kosakata makanan & buah — sering muncul dalam percakapan sehari-hari.";
+          } else if (code === "TK") {
+            exEn = `Modern ${lowerEn} helps people work faster and smarter.`;
+            exId = `${id.split("/")[0].trim()} modern membantu orang bekerja lebih cepat dan cerdas.`;
+            tip = "Istilah teknologi digital yang sangat penting di era modern.";
+          } else if (code === "AT") {
+            exEn = `Many travelers love visiting the ${lowerEn} during holidays.`;
+            exId = `Banyak pelancong suka mengunjungi ${lowerId} saat liburan.`;
+            tip = "Kosakata alam & tempat — sangat berguna saat bercerita tentang perjalanan.";
+          } else if (code === "SP") {
+            exEn = `Understanding "${en}" is very useful for school and future careers.`;
+            exId = `Memahami "${lowerId}" sangat bermanfaat untuk sekolah dan karier masa depan.`;
+            tip = "Kosakata akademik & profesi yang sering muncul di buku pelajaran.";
+          } else if (code === "KL") {
+            exEn = `My ${lowerEn} always supports me in learning English.`;
+            exId = `${id.split("/")[0].trim()} saya selalu mendukung saya dalam belajar Bahasa Inggris.`;
+            tip = "Kosakata keluarga — gunakan bersama kata ganti milik (my, your, our).";
           }
+
+          results.push({
+            en,
+            ipa: `/${lowerEn}/`,
+            id,
+            category,
+            emoji,
+            exEn,
+            exId,
+            syn: "-",
+            tip
+          });
         }
+      } catch (err) {
+        console.error("Gagal memproses kamus tambahan:", err);
+      }
+      return results;
+    }
+
+    // Daftar Kategori sesuai tampilan screenshot + tambahan lengkap
+    const CATEGORIES = [
+      { id: "Semua", label: "Semua", emoji: "🌈" },
+      { id: "Sehari-hari", label: "Sehari-hari", emoji: "☀️" },
+      { id: "Kata Kerja", label: "Kata Kerja", emoji: "🏃" },
+      { id: "Kata Sifat", label: "Kata Sifat", emoji: "✨" },
+      { id: "Sekolah & Profesi", label: "Sekolah & Profesi", emoji: "🎓" },
+      { id: "Hewan", label: "Hewan", emoji: "🐻" },
+      { id: "Buah & Makanan", label: "Buah & Makanan", emoji: "🍎" },
+      { id: "Alam & Tempat", label: "Alam & Tempat", emoji: "🌍" },
+      { id: "Keluarga", label: "Keluarga", emoji: "👨‍👩‍👧" },
+      { id: "Teknologi", label: "Teknologi", emoji: "💻" }
+    ];
+
+    const CARD_BORDERS = [
+      "card-border-sky",
+      "card-border-amber",
+      "card-border-pink",
+      "card-border-mint",
+      "card-border-purple"
+    ];
+
+    // =========================================================================
+    // 2. STATE APLIKASI
+    // =========================================================================
+    let allWords = [];
+    let filteredWords = [];
+    let currentDirection = "en-id"; // 'en-id' atau 'id-en'
+    let currentTab = "kamus";       // 'kamus', 'favorit', 'kuis'
+    let currentCategory = "Semua";
+    let currentLetter = "Semua";
+    let searchQuery = "";
+    let visibleCount = 18;          // Menampilkan 18 kartu di awal (6 baris x 3 kolom)
+    const LOAD_STEP = 18;
+
+    let favorites = JSON.parse(localStorage.getItem("edai_favorites") || "[]");
+    let customWordsLocal = JSON.parse(localStorage.getItem("edai_custom_words") || "[]");
+    let stats = JSON.parse(localStorage.getItem("edai_stats") || '{"listened":0,"bestQuiz":0}');
+    let voiceSettings = JSON.parse(localStorage.getItem("edai_voice") || '{"accent":"en-US","rate":0.95}');
+
+    let activeModalWord = null;
+    let availableVoices = [];
+
+    // State Kuis
+    let quizState = {
+      mode: "en-id",
+      questions: [],
+      index: 0,
+      score: 0,
+      correct: 0,
+      streak: 0,
+      answered: false
+    };
+
+    // =========================================================================
+    // 3. INISIALISASI APLIKASI
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      initDeveloperProfile();
+      initVoices();
+      mergeWords();
+      applyVoiceSettingsToUI();
+      renderCategories();
+      renderAlphabet();
+      updateFavBadge();
+      applyFilters();
+      fetchServerCustomWords();
+    });
+
+    function initDeveloperProfile() {
+      const savedPhoto = localStorage.getItem("edai_dev_photo_url") || DEVELOPER_PHOTO_URL;
+      const savedLogo = localStorage.getItem("edai_school_logo_url") || SCHOOL_LOGO_URL;
+
+      document.getElementById("devPhotoImg").src = savedPhoto;
+      document.getElementById("devSchoolLogoImg").src = savedLogo;
+      document.getElementById("devAppBadge").textContent = DEVELOPER_PROFILE.appBadge;
+      document.getElementById("devRoleBadge").textContent = DEVELOPER_PROFILE.role;
+      document.getElementById("devName").textContent = DEVELOPER_PROFILE.name;
+      document.getElementById("devSubline").textContent = `${DEVELOPER_PROFILE.institution} • ${DEVELOPER_PROFILE.region}`;
+      document.getElementById("devInstitutionLeft").textContent = DEVELOPER_PROFILE.institution;
+      document.getElementById("devUnitKerja").textContent = DEVELOPER_PROFILE.institution;
+      document.getElementById("devWilayah").textContent = DEVELOPER_PROFILE.region;
+      document.getElementById("devBidangStudi").textContent = DEVELOPER_PROFILE.subject;
+      document.getElementById("devTahun").textContent = DEVELOPER_PROFILE.year;
+      document.getElementById("devTagline").textContent = `"${DEVELOPER_PROFILE.tagline}"`;
+    }
+
+    function mergeWords() {
+      const map = new Map();
+      // Urutan: kamus tambahan -> BASE_DICTIONARY (prioritas detail manual) -> kata kustom pengguna
+      [...parseExtendedDictionary(), ...BASE_DICTIONARY, ...customWordsLocal].forEach(w => {
+        if (w && w.en) map.set(w.en.toLowerCase(), w);
+      });
+      allWords = Array.from(map.values()).sort((a, b) => a.en.localeCompare(b.en));
+    }
+
+    function fetchServerCustomWords() {
+      // Hanya dijalankan jika dibuka melalui Google Apps Script Web App
+      if (typeof google !== "undefined" && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res && res.success && Array.isArray(res.customWords) && res.customWords.length > 0) {
+              customWordsLocal = [...customWordsLocal, ...res.customWords];
+              mergeWords();
+              applyFilters();
+            }
+          })
+          .getAppInitialData();
       }
     }
 
-    return {
-      success: true,
-      customWords: customWords,
-      serverTime: new Date().toISOString()
-    };
-  } catch (error) {
-    return {
-      success: false,
-      customWords: [],
-      error: error.toString()
-    };
-  }
-}
+    // =========================================================================
+    // 4. RENDER KATEGORI & ABJAD A-Z
+    // =========================================================================
+    function renderCategories() {
+      const bar = document.getElementById("categoryBar");
+      bar.innerHTML = CATEGORIES.map(cat => {
+        const active = currentCategory === cat.id;
+        return `
+          <button onclick="selectCategory('${cat.id}')"
+            class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all ${
+              active
+                ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md shadow-indigo-200"
+                : "bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
+            }">
+            <span>${cat.emoji}</span>
+            <span>${cat.label}</span>
+          </button>
+        `;
+      }).join("");
+    }
 
-/**
- * Menyimpan kosakata baru yang ditambahkan pengguna ke Google Spreadsheet (jika SPREADSHEET_ID diatur).
- * @param {Object} wordObj - Objek kosakata baru.
- * @return {Object} Status penyimpanan.
- */
-function saveCustomWordToSheet(wordObj) {
-  try {
-    var props = PropertiesService.getScriptProperties();
-    var sheetId = props.getProperty('SPREADSHEET_ID');
+    function renderAlphabet() {
+      const grid = document.getElementById("alphabetGrid");
+      const letters = ["Semua", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("")];
 
-    if (!sheetId) {
-      return {
-        success: true,
-        storedInSheet: false,
-        message: 'Tersimpan di perangkat lokal (Spreadsheet belum ditautkan).'
+      grid.innerHTML = letters.map(letter => {
+        const active = currentLetter === letter;
+        if (letter === "Semua") {
+          return `
+            <button onclick="selectLetter('Semua')"
+              class="px-4 h-9 sm:h-10 rounded-xl font-extrabold text-xs sm:text-sm transition-all ${
+                active
+                  ? "bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-md shadow-amber-200"
+                  : "bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200"
+              }">
+              Semua
+            </button>
+          `;
+        }
+        return `
+          <button onclick="selectLetter('${letter}')"
+            class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl font-extrabold text-xs sm:text-sm transition-all ${
+              active
+                ? "bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-md shadow-amber-200 scale-105"
+                : "bg-white hover:bg-indigo-100/70 text-slate-700 border border-slate-200/80"
+            }">
+            ${letter}
+          </button>
+        `;
+      }).join("");
+    }
+
+    // =========================================================================
+    // 5. FILTER, PENCARIAN & RENDER KARTU KOSAKATA
+    // =========================================================================
+    function setDirection(dir) {
+      currentDirection = dir;
+      const btnEn = document.getElementById("btnDirEnId");
+      const btnId = document.getElementById("btnDirIdEn");
+
+      if (dir === "en-id") {
+        btnEn.className = "flex items-center justify-center gap-2.5 py-3.5 px-5 rounded-2xl font-display text-base sm:text-lg font-semibold transition-all duration-200 bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-200";
+        btnId.className = "flex items-center justify-center gap-2.5 py-3.5 px-5 rounded-2xl font-display text-base sm:text-lg font-semibold transition-all duration-200 bg-slate-100/90 hover:bg-slate-200/70 text-slate-700 border border-slate-200";
+        document.getElementById("alphabetTitle").textContent = "Pilih Abjad (Inggris A - Z):";
+      } else {
+        btnId.className = "flex items-center justify-center gap-2.5 py-3.5 px-5 rounded-2xl font-display text-base sm:text-lg font-semibold transition-all duration-200 bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-200";
+        btnEn.className = "flex items-center justify-center gap-2.5 py-3.5 px-5 rounded-2xl font-display text-base sm:text-lg font-semibold transition-all duration-200 bg-slate-100/90 hover:bg-slate-200/70 text-slate-700 border border-slate-200";
+        document.getElementById("alphabetTitle").textContent = "Pilih Abjad (Indonesia A - Z):";
+      }
+
+      visibleCount = LOAD_STEP;
+      applyFilters();
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+
+      const tabs = {
+        kamus: document.getElementById("tabKamus"),
+        favorit: document.getElementById("tabFavorit"),
+        kuis: document.getElementById("tabKuis")
       };
+
+      Object.keys(tabs).forEach(k => {
+        if (k === tab) {
+          tabs[k].className = "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-bold text-sm sm:text-base transition-all bg-white text-indigo-600 shadow-sm";
+        } else {
+          tabs[k].className = "flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl font-bold text-sm sm:text-base transition-all text-slate-600 hover:text-slate-900";
+        }
+      });
+
+      const dictControls = document.getElementById("dictionaryControls");
+      const dictSection = document.getElementById("dictionarySection");
+      const quizSection = document.getElementById("quizSection");
+
+      if (tab === "kuis") {
+        dictControls.classList.add("hidden");
+        dictSection.classList.add("hidden");
+        quizSection.classList.remove("hidden");
+        showQuizStart();
+      } else {
+        dictControls.classList.remove("hidden");
+        dictSection.classList.remove("hidden");
+        quizSection.classList.add("hidden");
+        visibleCount = LOAD_STEP;
+        applyFilters();
+      }
     }
 
-    var ss = SpreadsheetApp.openById(sheetId);
-    var sheet = ss.getSheetByName('Kamus');
-    if (!sheet) {
-      sheet = ss.insertSheet('Kamus');
-      sheet.appendRow(['English', 'IPA', 'Indonesia', 'Kategori', 'Emoji', 'Contoh EN', 'Contoh ID', 'Sinonim', 'Tips', 'Waktu']);
+    function selectCategory(cat) {
+      currentCategory = cat;
+      visibleCount = LOAD_STEP;
+      renderCategories();
+      applyFilters();
     }
 
-    sheet.appendRow([
-      wordObj.en || '',
-      wordObj.ipa || '',
-      wordObj.id || '',
-      wordObj.category || 'Sehari-hari',
-      wordObj.emoji || '✨',
-      wordObj.exEn || '',
-      wordObj.exId || '',
-      wordObj.syn || '-',
-      wordObj.tip || '',
-      new Date()
-    ]);
-
-    return {
-      success: true,
-      storedInSheet: true,
-      message: 'Kata berhasil disimpan ke Google Spreadsheet!'
-    };
-  } catch (error) {
-    return {
-      success: false,
-      storedInSheet: false,
-      error: error.toString()
-    };
-  }
-}
-
-/**
- * Menyimpan skor kuis pengguna ke Google Spreadsheet (sheet "SkorKuis") jika tersedia.
- * @param {Object} scoreData - Data skor {nama, mode, skor, benar, total}.
- * @return {Object} Status penyimpanan skor.
- */
-function saveQuizResult(scoreData) {
-  try {
-    var props = PropertiesService.getScriptProperties();
-    var sheetId = props.getProperty('SPREADSHEET_ID');
-
-    if (!sheetId) {
-      return { success: true, storedInSheet: false };
+    function selectLetter(letter) {
+      currentLetter = letter;
+      visibleCount = LOAD_STEP;
+      renderAlphabet();
+      applyFilters();
     }
 
-    var ss = SpreadsheetApp.openById(sheetId);
-    var sheet = ss.getSheetByName('SkorKuis');
-    if (!sheet) {
-      sheet = ss.insertSheet('SkorKuis');
-      sheet.appendRow(['Waktu', 'Nama', 'Mode Kuis', 'Skor', 'Benar', 'Total Soal']);
+    function handleSearch() {
+      const input = document.getElementById("searchInput");
+      searchQuery = input.value.trim().toLowerCase();
+      document.getElementById("clearSearchBtn").classList.toggle("hidden", !searchQuery);
+      visibleCount = LOAD_STEP;
+      applyFilters();
     }
 
-    sheet.appendRow([
-      new Date(),
-      scoreData.nama || 'Siswa',
-      scoreData.mode || 'Kuis Seru',
-      scoreData.skor || 0,
-      scoreData.benar || 0,
-      scoreData.total || 10
-    ]);
+    function clearSearch() {
+      document.getElementById("searchInput").value = "";
+      searchQuery = "";
+      document.getElementById("clearSearchBtn").classList.add("hidden");
+      applyFilters();
+    }
 
-    return { success: true, storedInSheet: true };
-  } catch (error) {
-    return { success: false, error: error.toString() };
-  }
-}
+    function resetAllFilters() {
+      currentCategory = "Semua";
+      currentLetter = "Semua";
+      clearSearch();
+      renderCategories();
+      renderAlphabet();
+      applyFilters();
+    }
 
-/**
- * Fitur Opsional: Integrasi Gemini AI untuk mencari kosakata di luar database bawaan.
- * Untuk mengaktifkan, tambahkan Script Property bernama "GEMINI_API_KEY" di Pengaturan Proyek Apps Script.
- * @param {string} query - Kata Bahasa Inggris atau Indonesia yang dicari.
- * @return {Object} Hasil analisis kamus AI.
- */
-function askAIDictionary(query) {
-  try {
-    var props = PropertiesService.getScriptProperties();
-    var apiKey = props.getProperty('GEMINI_API_KEY');
+    function applyFilters() {
+      let list = [...allWords];
 
-    if (!apiKey) {
-      return {
-        success: false,
-        needsKey: true,
-        message: 'GEMINI_API_KEY belum diatur di Script Properties.'
+      // Filter tab Favorit
+      if (currentTab === "favorit") {
+        list = list.filter(w => favorites.includes(w.en));
+      }
+
+      // Filter Kategori
+      if (currentCategory !== "Semua") {
+        list = list.filter(w => w.category === currentCategory);
+      }
+
+      // Filter Abjad
+      if (currentLetter !== "Semua") {
+        list = list.filter(w => {
+          const target = currentDirection === "en-id" ? w.en : w.id;
+          return target.toUpperCase().startsWith(currentLetter);
+        });
+      }
+
+      // Filter Pencarian
+      if (searchQuery) {
+        list = list.filter(w =>
+          w.en.toLowerCase().includes(searchQuery) ||
+          w.id.toLowerCase().includes(searchQuery) ||
+          w.category.toLowerCase().includes(searchQuery)
+        );
+      }
+
+      // Urutkan sesuai arah bahasa
+      list.sort((a, b) => {
+        return currentDirection === "en-id"
+          ? a.en.localeCompare(b.en)
+          : a.id.localeCompare(b.id);
+      });
+
+      filteredWords = list;
+      document.getElementById("totalWordsBadge").textContent = `${filteredWords.length} Kata`;
+      renderWordCards();
+    }
+
+    function renderWordCards() {
+      const grid = document.getElementById("wordsGrid");
+      const emptyState = document.getElementById("emptyState");
+      const loadMoreWrap = document.getElementById("loadMoreWrap");
+
+      if (filteredWords.length === 0) {
+        grid.innerHTML = "";
+        emptyState.classList.remove("hidden");
+        loadMoreWrap.classList.add("hidden");
+
+        if (currentTab === "favorit" && favorites.length === 0) {
+          document.getElementById("emptyStateTitle").textContent = "Belum ada kata favorit ❤️";
+          document.getElementById("emptyStateDesc").textContent = "Klik ikon hati pada kartu kosakata di Kamus A–Z untuk menyimpan kata favorit belajarmu.";
+          document.getElementById("aiLookupBtn").classList.add("hidden");
+        } else {
+          document.getElementById("emptyStateTitle").textContent = `Kata "${searchQuery || currentLetter}" tidak ditemukan`;
+          document.getElementById("emptyStateDesc").textContent = "Coba reset filter atau gunakan tombol AI di bawah untuk mencari kosakata baru.";
+          document.getElementById("aiLookupBtn").classList.toggle("hidden", !searchQuery);
+        }
+        return;
+      }
+
+      emptyState.classList.add("hidden");
+      const slice = filteredWords.slice(0, visibleCount);
+
+      grid.innerHTML = slice.map((w, idx) => {
+        const borderClass = CARD_BORDERS[idx % CARD_BORDERS.length];
+        const isFav = favorites.includes(w.en);
+        const primaryText = currentDirection === "en-id" ? w.en : w.id;
+        const secondaryText = currentDirection === "en-id" ? w.id : w.en;
+        const safeKey = encodeURIComponent(w.en);
+
+        return `
+          <article class="word-card bg-white rounded-[26px] p-5 ${borderClass} flex flex-col justify-between">
+            <!-- Baris Atas: Kategori & Favorit -->
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">
+                ${w.category}
+              </span>
+              <button onclick="toggleFavorite('${safeKey}')" title="${isFav ? 'Hapus dari Favorit' : 'Simpan ke Favorit'}"
+                class="w-9 h-9 rounded-xl ${isFav ? 'bg-pink-100 text-pink-500' : 'bg-purple-50/80 text-purple-300 hover:text-pink-400'} flex items-center justify-center transition active:scale-90">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                </svg>
+              </button>
+            </div>
+
+            <!-- Baris Tengah: Emoji + Kata + IPA + Arti -->
+            <div class="flex items-center gap-4 mb-4">
+              <div class="w-16 h-16 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center text-3xl shrink-0">
+                ${w.emoji || '📘'}
+              </div>
+              <div class="min-w-0 flex-1">
+                <h2 class="font-display text-2xl font-bold text-slate-800 leading-tight truncate" title="${primaryText}">
+                  ${primaryText}
+                </h2>
+                <div class="text-xs sm:text-sm text-slate-400 font-medium mt-0.5 truncate">
+                  ${w.ipa}
+                </div>
+                <div class="text-sm sm:text-base font-extrabold text-indigo-600 mt-1 truncate" title="${secondaryText}">
+                  ${secondaryText}
+                </div>
+              </div>
+            </div>
+
+            <!-- Pembatas & Tombol Aksi -->
+            <div class="border-t border-slate-100 pt-3.5 grid grid-cols-2 gap-2.5">
+              <button onclick="speakCardWord('${safeKey}', this)"
+                class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs sm:text-sm transition active:scale-95">
+                <span>🔊</span>
+                <span>Dengar</span>
+              </button>
+
+              <button onclick="openDetailModal('${safeKey}')"
+                class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs sm:text-sm transition active:scale-95">
+                <span>📖</span>
+                <span>Contoh</span>
+              </button>
+            </div>
+          </article>
+        `;
+      }).join("");
+
+      // Tombol Tampilkan Lebih Banyak
+      const remaining = filteredWords.length - slice.length;
+      if (remaining > 0) {
+        loadMoreWrap.classList.remove("hidden");
+        document.getElementById("loadMoreText").textContent = `Tampilkan Lebih Banyak (${remaining} Kata Tersisa)`;
+      } else {
+        loadMoreWrap.classList.add("hidden");
+      }
+    }
+
+    function loadMoreWords() {
+      visibleCount += LOAD_STEP;
+      renderWordCards();
+    }
+
+    // =========================================================================
+    // 6. FAVORIT
+    // =========================================================================
+    function toggleFavorite(encodedEn) {
+      const en = decodeURIComponent(encodedEn);
+      const idx = favorites.indexOf(en);
+      if (idx >= 0) {
+        favorites.splice(idx, 1);
+        showToast(`"${en}" dihapus dari Favorit`);
+      } else {
+        favorites.push(en);
+        showToast(`"${en}" disimpan ke Favorit ❤️`);
+      }
+      localStorage.setItem("edai_favorites", JSON.stringify(favorites));
+      updateFavBadge();
+      if (currentTab === "favorit") {
+        applyFilters();
+      } else {
+        renderWordCards();
+      }
+    }
+
+    function updateFavBadge() {
+      document.getElementById("favCountBadge").textContent = favorites.length;
+    }
+
+    // =========================================================================
+    // 7. REALISTIC VOICE ENGINE (WEB SPEECH API)
+    // =========================================================================
+    function initVoices() {
+      if (!("speechSynthesis" in window)) return;
+      const load = () => {
+        availableVoices = window.speechSynthesis.getVoices();
       };
+      load();
+      window.speechSynthesis.onvoiceschanged = load;
     }
 
-    var url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + apiKey;
-    var promptText =
-      'Kamu adalah kamus pintar Inggris-Indonesia. Berikan informasi untuk kata: "' + query + '". ' +
-      'Balas HANYA dalam format JSON valid tanpa markdown dengan struktur: ' +
-      '{"en":"kata bahasa inggris (kapital awal)","ipa":"/fonetik/","id":"arti bahasa indonesia","category":"pilih satu: Sehari-hari, Kata Kerja, Kata Sifat, Sekolah & Profesi, Hewan, Buah & Makanan, Alam & Tempat, Keluarga, Teknologi","emoji":"1 emoji relevan","exEn":"1 contoh kalimat bahasa inggris natural","exId":"terjemahan contoh kalimat bahasa indonesia","syn":"2-3 sinonim inggris","tip":"1 tips singkat penggunaan kata dalam bahasa indonesia"}';
+    function speakText(text, langType = "en", buttonEl = null) {
+      if (!("speechSynthesis" in window)) {
+        showToast("Browser Anda belum mendukung fitur suara otomatis.");
+        return;
+      }
 
-    var payload = {
-      contents: [{ parts: [{ text: promptText }] }],
-      generationConfig: { temperature: 0.2 }
-    };
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      const targetLang = langType === "id" ? "id-ID" : voiceSettings.accent;
+      utter.lang = targetLang;
+      utter.rate = voiceSettings.rate;
+      utter.pitch = 1.02;
 
-    var options = {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify(payload),
-      muteHttpExceptions: true
-    };
+      // Pilih suara paling natural yang tersedia di perangkat
+      if (availableVoices.length > 0) {
+        const preferred =
+          availableVoices.find(v => v.lang === targetLang && /Google|Natural|Microsoft|Samantha|Daniel/i.test(v.name)) ||
+          availableVoices.find(v => v.lang === targetLang) ||
+          availableVoices.find(v => v.lang.startsWith(langType));
+        if (preferred) utter.voice = preferred;
+      }
 
-    var response = UrlFetchApp.fetch(url, options);
-    var json = JSON.parse(response.getContentText());
+      if (buttonEl) {
+        buttonEl.classList.add("speaking-active");
+        utter.onend = () => buttonEl.classList.remove("speaking-active");
+        utter.onerror = () => buttonEl.classList.remove("speaking-active");
+      }
 
-    if (json.candidates && json.candidates[0] && json.candidates[0].content) {
-      var rawText = json.candidates[0].content.parts[0].text.trim();
-      rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
-      var parsed = JSON.parse(rawText);
-      return { success: true, data: parsed };
+      window.speechSynthesis.speak(utter);
+
+      stats.listened = (stats.listened || 0) + 1;
+      localStorage.setItem("edai_stats", JSON.stringify(stats));
     }
 
-    return { success: false, message: 'Tidak ada respons dari AI.' };
-  } catch (error) {
-    return { success: false, message: error.toString() };
-  }
-}
+    function speakCardWord(encodedEn, btnEl) {
+      const en = decodeURIComponent(encodedEn);
+      speakText(en, "en", btnEl);
+    }
+
+    function applyVoiceSettingsToUI() {
+      const accentEl = document.getElementById("accentSelect");
+      if (accentEl) accentEl.value = voiceSettings.accent;
+      setSpeechRate(voiceSettings.rate, false);
+    }
+
+    function saveVoiceSettings() {
+      const accentEl = document.getElementById("accentSelect");
+      if (!accentEl) return;
+      voiceSettings.accent = accentEl.value;
+      localStorage.setItem("edai_voice", JSON.stringify(voiceSettings));
+      showToast("Aksen suara diperbarui!");
+    }
+
+    function setSpeechRate(rate, notify = true) {
+      voiceSettings.rate = rate;
+      localStorage.setItem("edai_voice", JSON.stringify(voiceSettings));
+
+      const map = { 0.7: "rate07", 0.95: "rate095", 1.18: "rate118" };
+      Object.entries(map).forEach(([val, id]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (Number(val) === rate) {
+          el.className = "rate-btn py-2.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 font-bold text-xs text-emerald-700";
+        } else {
+          el.className = "rate-btn py-2.5 rounded-xl border-2 border-slate-200 font-bold text-xs text-slate-600";
+        }
+      });
+
+      if (notify) showToast("Kecepatan suara disimpan!");
+    }
+
+    // =========================================================================
+    // 8. VOICE SEARCH & AI PRONUNCIATION COACH (SPEECH RECOGNITION)
+    // =========================================================================
+    function startVoiceSearch() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        showToast("Voice Search didukung di Chrome / Edge / Safari terbaru.");
+        return;
+      }
+
+      const btn = document.getElementById("voiceSearchBtn");
+      const rec = new SpeechRec();
+      rec.lang = currentDirection === "en-id" ? "en-US" : "id-ID";
+      rec.interimResults = false;
+
+      btn.classList.add("mic-listening");
+      showToast("🎙️ Silakan ucapkan kata yang ingin dicari...");
+
+      rec.onresult = (event) => {
+        const transcript = event.results[0][0].transcript.replace(/[.,!?]/g, "").trim();
+        document.getElementById("searchInput").value = transcript;
+        handleSearch();
+        showToast(`Mencari: "${transcript}"`);
+      };
+
+      rec.onerror = () => showToast("Suara tidak terdeteksi, coba lagi ya!");
+      rec.onend = () => btn.classList.remove("mic-listening");
+      rec.start();
+    }
+
+    function startPronunciationCoach() {
+      if (!activeModalWord) return;
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const box = document.getElementById("coachResultBox");
+      const btn = document.getElementById("coachMicBtn");
+
+      if (!SpeechRec) {
+        box.classList.remove("hidden");
+        box.className = "mt-3 p-3 rounded-xl bg-amber-50 text-amber-800 text-xs font-semibold border border-amber-200";
+        box.textContent = "Fitur mikrofon belum didukung di browser ini. Gunakan Google Chrome untuk AI Pronunciation Coach.";
+        return;
+      }
+
+      const rec = new SpeechRec();
+      rec.lang = voiceSettings.accent || "en-US";
+      rec.interimResults = false;
+
+      btn.classList.add("mic-listening");
+      btn.textContent = "🎙️ Mendengarkan...";
+
+      rec.onresult = (event) => {
+        const spoken = event.results[0][0].transcript.toLowerCase().replace(/[^a-z\s-]/g, "").trim();
+        const target = activeModalWord.en.toLowerCase();
+        box.classList.remove("hidden");
+
+        if (spoken === target || spoken.includes(target)) {
+          box.className = "mt-3 p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs sm:text-sm font-bold border border-emerald-200";
+          box.innerHTML = `🎉 <b>Luar Biasa!</b> Pelafalanmu tepat: <i>"${spoken}"</i> (Skor: 100%)`;
+        } else {
+          box.className = "mt-3 p-3 rounded-xl bg-amber-50 text-amber-800 text-xs sm:text-sm font-semibold border border-amber-200";
+          box.innerHTML = `💡 Terdengar: <i>"${spoken}"</i>. Coba dengarkan tombol <b>Dengar</b> lalu ucapkan <b>"${activeModalWord.en}"</b> sekali lagi!`;
+        }
+      };
+
+      rec.onerror = () => showToast("Mikrofon tidak menangkap suara, coba lagi.");
+      rec.onend = () => {
+        btn.classList.remove("mic-listening");
+        btn.textContent = "🎤 Latih Suara";
+      };
+      rec.start();
+    }
+
+    // =========================================================================
+    // 9. MODAL DETAIL CONTOH, PROFIL, TAMBAH KATA & AI LOOKUP
+    // =========================================================================
+    function openDetailModal(encodedEn) {
+      const en = decodeURIComponent(encodedEn);
+      const word = allWords.find(w => w.en === en);
+      if (!word) return;
+
+      activeModalWord = word;
+      document.getElementById("modalEmoji").textContent = word.emoji || "📘";
+      document.getElementById("modalCategory").textContent = word.category;
+      document.getElementById("modalWordEn").textContent = word.en;
+      document.getElementById("modalIpa").textContent = word.ipa;
+      document.getElementById("modalWordId").textContent = word.id;
+      document.getElementById("modalExEn").textContent = `"${word.exEn}"`;
+      document.getElementById("modalExId").textContent = word.exId;
+      document.getElementById("modalSyn").textContent = word.syn || "-";
+      document.getElementById("modalTip").textContent = word.tip || "Gunakan kata ini dalam percakapan harian.";
+      document.getElementById("coachTargetWord").textContent = word.en;
+      document.getElementById("coachResultBox").classList.add("hidden");
+
+      openModal("detailModal");
+    }
+
+    function speakCurrentModalWord() {
+      if (activeModalWord) speakText(activeModalWord.en, "en");
+    }
+
+    function speakCurrentModalExample() {
+      if (activeModalWord) speakText(activeModalWord.exEn, "en");
+    }
+
+    function openProfileModal() {
+      // Pastikan area edit URL selalu terkunci setiap kali modal profil dibuka
+      lockDeveloperEditor(false);
+      openModal("profileModal");
+    }
+
+    function unlockDeveloperEditor() {
+      const input = document.getElementById("devPinInput");
+      const enteredPin = input.value.trim();
+
+      if (enteredPin === DEVELOPER_ADMIN_PIN) {
+        document.getElementById("devPinGate").classList.add("hidden");
+        document.getElementById("devUrlEditor").classList.remove("hidden");
+        document.getElementById("devPhotoUrlInput").value = localStorage.getItem("edai_dev_photo_url") || "";
+        document.getElementById("devLogoUrlInput").value = localStorage.getItem("edai_school_logo_url") || "";
+        input.value = "";
+        showToast("🔓 PIN benar! Kotak tautan foto & logo terbuka.");
+      } else {
+        input.value = "";
+        input.focus();
+        showToast("❌ PIN salah! Hanya pengembang yang dapat mengubah foto.");
+      }
+    }
+
+    function lockDeveloperEditor(notify = true) {
+      document.getElementById("devPinGate").classList.remove("hidden");
+      document.getElementById("devUrlEditor").classList.add("hidden");
+      document.getElementById("devPinInput").value = "";
+      if (notify) showToast("🔒 Area ubah tautan foto kembali dikunci.");
+    }
+
+    function applyDeveloperPhoto() {
+      const url = document.getElementById("devPhotoUrlInput").value.trim();
+      if (!url) {
+        showToast("Tempelkan URL foto profil terlebih dahulu!");
+        return;
+      }
+      document.getElementById("devPhotoImg").src = url;
+      localStorage.setItem("edai_dev_photo_url", url);
+      showToast("✅ Foto profil berhasil dipasang!");
+    }
+
+    function applySchoolLogo() {
+      const url = document.getElementById("devLogoUrlInput").value.trim();
+      if (!url) {
+        showToast("Tempelkan URL logo sekolah terlebih dahulu!");
+        return;
+      }
+      document.getElementById("devSchoolLogoImg").src = url;
+      localStorage.setItem("edai_school_logo_url", url);
+      showToast("✅ Logo sekolah berhasil dipasang!");
+    }
+
+    function openAddWordFromProfile() {
+      closeModal("profileModal");
+      document.getElementById("statListened").textContent = stats.listened || 0;
+      document.getElementById("statFavorites").textContent = favorites.length;
+      document.getElementById("statBestQuiz").textContent = stats.bestQuiz || 0;
+      openModal("addWordModal");
+    }
+
+    function addCustomWord() {
+      const en = document.getElementById("newEn").value.trim();
+      const id = document.getElementById("newId").value.trim();
+      const category = document.getElementById("newCategory").value;
+      const emoji = document.getElementById("newEmoji").value.trim() || "✨";
+      const exEn = document.getElementById("newExEn").value.trim() || `I am learning how to use the word ${en} today.`;
+
+      if (!en || !id) {
+        showToast("Mohon isi kata Inggris dan artinya!");
+        return;
+      }
+
+      const newObj = {
+        en: en.charAt(0).toUpperCase() + en.slice(1),
+        ipa: "/" + en.toLowerCase() + "/",
+        id: id.charAt(0).toUpperCase() + id.slice(1),
+        category,
+        emoji,
+        exEn,
+        exId: `Saya sedang belajar cara menggunakan kata "${id}" hari ini.`,
+        syn: "-",
+        tip: "Kosakata kustom yang ditambahkan oleh pengguna."
+      };
+
+      customWordsLocal.push(newObj);
+      localStorage.setItem("edai_custom_words", JSON.stringify(customWordsLocal));
+      mergeWords();
+      applyFilters();
+
+      // Sinkronkan ke Spreadsheet jika berjalan di Apps Script
+      if (typeof google !== "undefined" && google.script && google.script.run) {
+        google.script.run.saveCustomWordToSheet(newObj);
+      }
+
+      document.getElementById("newEn").value = "";
+      document.getElementById("newId").value = "";
+      document.getElementById("newExEn").value = "";
+      closeModal("addWordModal");
+      showToast(`Kosakata "${newObj.en}" berhasil ditambahkan! 🎉`);
+    }
+
+    function lookupWordWithAI() {
+      if (!searchQuery) return;
+      if (typeof google !== "undefined" && google.script && google.script.run) {
+        showToast("✨ AI sedang menganalisis kosakata...");
+        google.script.run
+          .withSuccessHandler(res => {
+            if (res && res.success && res.data) {
+              customWordsLocal.push(res.data);
+              localStorage.setItem("edai_custom_words", JSON.stringify(customWordsLocal));
+              mergeWords();
+              applyFilters();
+              showToast(`Kata "${res.data.en}" berhasil ditemukan AI! ✨`);
+            } else {
+              showToast("Atur GEMINI_API_KEY di Apps Script atau tambah kata manual lewat tombol Tambah Kata.");
+            }
+          })
+          .askAIDictionary(searchQuery);
+      } else {
+        openAddWordFromProfile();
+        document.getElementById("newEn").value = searchQuery.charAt(0).toUpperCase() + searchQuery.slice(1);
+        showToast("Tambahkan kata barumu langsung di formulir ini!");
+      }
+    }
+
+    // =========================================================================
+    // 10. ENGINE KUIS SERU (3 MODE: TEBAK ARTI, TEBAK INGGRIS, LISTENING)
+    // =========================================================================
+    function showQuizStart() {
+      document.getElementById("quizStartView").classList.remove("hidden");
+      document.getElementById("quizPlayView").classList.add("hidden");
+      document.getElementById("quizResultView").classList.add("hidden");
+      document.getElementById("quizHighScoreLabel").textContent = stats.bestQuiz || 0;
+    }
+
+    function startQuiz(mode) {
+      const shuffled = [...allWords].sort(() => Math.random() - 0.5).slice(0, 10);
+      quizState = {
+        mode,
+        questions: shuffled,
+        index: 0,
+        score: 0,
+        correct: 0,
+        streak: 0,
+        answered: false
+      };
+
+      document.getElementById("quizStartView").classList.add("hidden");
+      document.getElementById("quizResultView").classList.add("hidden");
+      document.getElementById("quizPlayView").classList.remove("hidden");
+
+      renderQuizQuestion();
+    }
+
+    function renderQuizQuestion() {
+      const q = quizState.questions[quizState.index];
+      quizState.answered = false;
+
+      document.getElementById("quizProgressLabel").textContent = `Soal ${quizState.index + 1} / ${quizState.questions.length}`;
+      document.getElementById("quizScoreLabel").textContent = `Skor: ${quizState.score}`;
+      document.getElementById("quizStreakBadge").textContent = `🔥 Streak: ${quizState.streak}`;
+      document.getElementById("quizProgressBar").style.width = `${((quizState.index + 1) / quizState.questions.length) * 100}%`;
+      document.getElementById("quizFeedbackBox").classList.add("hidden");
+
+      const hintEl = document.getElementById("quizPromptHint");
+      const emojiEl = document.getElementById("quizQuestionEmoji");
+      const mainEl = document.getElementById("quizQuestionMain");
+      const subEl = document.getElementById("quizQuestionSub");
+      const listenBtn = document.getElementById("quizListenBtn");
+
+      if (quizState.mode === "en-id") {
+        hintEl.textContent = "Pilih arti Bahasa Indonesia yang tepat:";
+        emojiEl.textContent = q.emoji;
+        mainEl.textContent = q.en;
+        subEl.textContent = q.ipa;
+        listenBtn.classList.remove("hidden");
+      } else if (quizState.mode === "id-en") {
+        hintEl.textContent = "Pilih kata Bahasa Inggris yang tepat:";
+        emojiEl.textContent = q.emoji;
+        mainEl.textContent = q.id;
+        subEl.textContent = `Kategori: ${q.category}`;
+        listenBtn.classList.add("hidden");
+      } else {
+        hintEl.textContent = "Dengarkan suara lalu pilih artinya:";
+        emojiEl.textContent = "🎧";
+        mainEl.textContent = "Dengarkan Kata...";
+        subEl.textContent = "Klik tombol hijau untuk mengulang suara";
+        listenBtn.classList.remove("hidden");
+        setTimeout(() => speakText(q.en, "en"), 250);
+      }
+
+      // Buat 4 pilihan jawaban (1 benar + 3 pengecoh)
+      const distractors = allWords
+        .filter(w => w.en !== q.en)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3);
+      const options = [q, ...distractors].sort(() => Math.random() - 0.5);
+
+      const grid = document.getElementById("quizOptionsGrid");
+      grid.innerHTML = options.map(opt => {
+        const label = quizState.mode === "id-en" ? opt.en : opt.id;
+        const isCorrect = opt.en === q.en;
+        return `
+          <button onclick="selectQuizOption(this, ${isCorrect}, '${encodeURIComponent(q.en)}', '${encodeURIComponent(q.id)}')"
+            class="quiz-opt p-4 rounded-2xl border-2 border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40 text-left font-bold text-slate-700 text-sm sm:text-base transition active:scale-98">
+            ${label}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function speakQuizWord() {
+      const q = quizState.questions[quizState.index];
+      if (q) speakText(q.en, "en");
+    }
+
+    function selectQuizOption(btn, isCorrect, encEn, encId) {
+      if (quizState.answered) return;
+      quizState.answered = true;
+
+      const en = decodeURIComponent(encEn);
+      const id = decodeURIComponent(encId);
+      const allBtns = document.querySelectorAll(".quiz-opt");
+      allBtns.forEach(b => b.disabled = true);
+
+      const fbBox = document.getElementById("quizFeedbackBox");
+      const fbText = document.getElementById("quizFeedbackText");
+      fbBox.classList.remove("hidden");
+
+      if (isCorrect) {
+        quizState.correct++;
+        quizState.streak++;
+        quizState.score += 10 + (quizState.streak >= 3 ? 5 : 0);
+        btn.className = "quiz-opt p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50 text-left font-bold text-emerald-800 text-sm sm:text-base";
+        fbBox.className = "rounded-2xl p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 flex flex-col sm:flex-row items-center justify-between gap-3";
+        fbText.textContent = `✅ Tepat sekali! ${en} = ${id}`;
+      } else {
+        quizState.streak = 0;
+        btn.className = "quiz-opt p-4 rounded-2xl border-2 border-rose-500 bg-rose-50 text-left font-bold text-rose-800 text-sm sm:text-base";
+        fbBox.className = "rounded-2xl p-4 bg-rose-50 border border-rose-200 text-rose-800 flex flex-col sm:flex-row items-center justify-between gap-3";
+        fbText.textContent = `❌ Kurang tepat. Jawaban benar: ${en} = ${id}`;
+      }
+
+      document.getElementById("quizScoreLabel").textContent = `Skor: ${quizState.score}`;
+      document.getElementById("quizStreakBadge").textContent = `🔥 Streak: ${quizState.streak}`;
+    }
+
+    function nextQuizQuestion() {
+      quizState.index++;
+      if (quizState.index >= quizState.questions.length) {
+        finishQuiz();
+      } else {
+        renderQuizQuestion();
+      }
+    }
+
+    function finishQuiz() {
+      document.getElementById("quizPlayView").classList.add("hidden");
+      document.getElementById("quizResultView").classList.remove("hidden");
+
+      const total = quizState.questions.length;
+      const accuracy = Math.round((quizState.correct / total) * 100);
+
+      document.getElementById("resFinalScore").textContent = quizState.score;
+      document.getElementById("resCorrectCount").textContent = `${quizState.correct}/${total}`;
+      document.getElementById("resAccuracy").textContent = `${accuracy}%`;
+      document.getElementById("quizResultEmoji").textContent = accuracy >= 80 ? "🏆" : accuracy >= 50 ? "🌟" : "💪";
+      document.getElementById("quizResultSummary").textContent =
+        accuracy >= 80
+          ? "Luar biasa! Penguasaan kosakata Bahasa Inggrismu sangat hebat!"
+          : "Bagus! Terus berlatih menggunakan Kamus A–Z agar semakin mahir.";
+
+      if (quizState.score > (stats.bestQuiz || 0)) {
+        stats.bestQuiz = quizState.score;
+        localStorage.setItem("edai_stats", JSON.stringify(stats));
+      }
+
+      // Simpan skor ke Spreadsheet jika terhubung
+      if (typeof google !== "undefined" && google.script && google.script.run) {
+        google.script.run.saveQuizResult({
+          nama: "Pelajar",
+          mode: quizState.mode,
+          skor: quizState.score,
+          benar: quizState.correct,
+          total
+        });
+      }
+    }
+
+    // =========================================================================
+    // 11. UTILITAS MODAL & TOAST
+    // =========================================================================
+    function openModal(id) {
+      document.getElementById(id).classList.remove("hidden");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add("hidden");
+    }
+
+    function closeModalOnBackdrop(event, id) {
+      if (event.target.id === id) closeModal(id);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+  </script>
+</body>
+</html>
