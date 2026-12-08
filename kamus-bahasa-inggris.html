@@ -1,0 +1,235 @@
+/**
+ * ============================================================================
+ * ENGLISH DICTIONARY AI – KAMUS BAHASA INGGRIS SUPER CANGGIH
+ * Backend Google Apps Script (Kode.gs)
+ * Dirancang oleh: Zainal Abidin, S.Pd @ 2026
+ * ============================================================================
+ * Cara Penggunaan di Google Apps Script:
+ * 1. Buka https://script.google.com -> Proyek Baru.
+ * 2. Salin seluruh kode ini ke file "Kode.gs".
+ * 3. Buat file HTML baru bernama "Index" (Index.html), lalu salin kode Index.html.
+ * 4. Klik "Terapkan" (Deploy) -> "Deployment baru" -> pilih "Aplikasi Web".
+ * 5. Akses: "Siapa saja" (Anyone), lalu klik "Terapkan".
+ * ============================================================================
+ */
+
+/**
+ * Menangani permintaan HTTP GET untuk merender halaman utama aplikasi web.
+ * @param {Object} e - Parameter event dari Apps Script.
+ * @return {HtmlOutput} Halaman HTML responsif yang siap ditampilkan.
+ */
+function doGet(e) {
+  try {
+    var template = HtmlService.createTemplateFromFile('Index');
+    return template.evaluate()
+      .setTitle('KAMUS BAHASA INGGRIS - English Dictionary AI')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  } catch (error) {
+    return HtmlService.createHtmlOutput(
+      '<div style="font-family:sans-serif;padding:24px;color:#b91c1c;">' +
+      '<h2>Terjadi Kesalahan Memuat Aplikasi</h2>' +
+      '<p>Pastikan Anda sudah membuat file HTML bernama <b>Index</b> (Index.html).</p>' +
+      '<pre>' + error.toString() + '</pre></div>'
+    );
+  }
+}
+
+/**
+ * Fungsi helper opsional untuk menyisipkan file HTML terpisah jika suatu saat dibutuhkan.
+ * @param {string} filename - Nama file HTML.
+ * @return {string} Konten HTML.
+ */
+function include(filename) {
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
+/**
+ * Mengambil konfigurasi aplikasi dan kata tambahan dari Google Spreadsheet (jika terhubung).
+ * Aplikasi tetap berjalan 100% normal meski belum dihubungkan ke Spreadsheet.
+ * @return {Object} Status dan daftar kata kustom dari Spreadsheet.
+ */
+function getAppInitialData() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var sheetId = props.getProperty('SPREADSHEET_ID');
+    var customWords = [];
+
+    if (sheetId) {
+      var ss = SpreadsheetApp.openById(sheetId);
+      var sheet = ss.getSheetByName('Kamus');
+      if (sheet) {
+        var data = sheet.getDataRange().getValues();
+        // Baris pertama dianggap header: [en, ipa, id, category, emoji, exampleEn, exampleId, synonyms, tip]
+        for (var i = 1; i < data.length; i++) {
+          if (data[i][0] && data[i][2]) {
+            customWords.push({
+              en: String(data[i][0]).trim(),
+              ipa: String(data[i][1] || '/' + String(data[i][0]).toLowerCase() + '/').trim(),
+              id: String(data[i][2]).trim(),
+              category: String(data[i][3] || 'Sehari-hari').trim(),
+              emoji: String(data[i][4] || '📘').trim(),
+              exEn: String(data[i][5] || 'This is an example using the word ' + data[i][0] + '.').trim(),
+              exId: String(data[i][6] || 'Ini adalah contoh kalimat menggunakan kata ' + data[i][2] + '.').trim(),
+              syn: String(data[i][7] || '-').trim(),
+              tip: String(data[i][8] || 'Latih pengucapan kata ini secara berkala.').trim()
+            });
+          }
+        }
+      }
+    }
+
+    return {
+      success: true,
+      customWords: customWords,
+      serverTime: new Date().toISOString()
+    };
+  } catch (error) {
+    return {
+      success: false,
+      customWords: [],
+      error: error.toString()
+    };
+  }
+}
+
+/**
+ * Menyimpan kosakata baru yang ditambahkan pengguna ke Google Spreadsheet (jika SPREADSHEET_ID diatur).
+ * @param {Object} wordObj - Objek kosakata baru.
+ * @return {Object} Status penyimpanan.
+ */
+function saveCustomWordToSheet(wordObj) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var sheetId = props.getProperty('SPREADSHEET_ID');
+
+    if (!sheetId) {
+      return {
+        success: true,
+        storedInSheet: false,
+        message: 'Tersimpan di perangkat lokal (Spreadsheet belum ditautkan).'
+      };
+    }
+
+    var ss = SpreadsheetApp.openById(sheetId);
+    var sheet = ss.getSheetByName('Kamus');
+    if (!sheet) {
+      sheet = ss.insertSheet('Kamus');
+      sheet.appendRow(['English', 'IPA', 'Indonesia', 'Kategori', 'Emoji', 'Contoh EN', 'Contoh ID', 'Sinonim', 'Tips', 'Waktu']);
+    }
+
+    sheet.appendRow([
+      wordObj.en || '',
+      wordObj.ipa || '',
+      wordObj.id || '',
+      wordObj.category || 'Sehari-hari',
+      wordObj.emoji || '✨',
+      wordObj.exEn || '',
+      wordObj.exId || '',
+      wordObj.syn || '-',
+      wordObj.tip || '',
+      new Date()
+    ]);
+
+    return {
+      success: true,
+      storedInSheet: true,
+      message: 'Kata berhasil disimpan ke Google Spreadsheet!'
+    };
+  } catch (error) {
+    return {
+      success: false,
+      storedInSheet: false,
+      error: error.toString()
+    };
+  }
+}
+
+/**
+ * Menyimpan skor kuis pengguna ke Google Spreadsheet (sheet "SkorKuis") jika tersedia.
+ * @param {Object} scoreData - Data skor {nama, mode, skor, benar, total}.
+ * @return {Object} Status penyimpanan skor.
+ */
+function saveQuizResult(scoreData) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var sheetId = props.getProperty('SPREADSHEET_ID');
+
+    if (!sheetId) {
+      return { success: true, storedInSheet: false };
+    }
+
+    var ss = SpreadsheetApp.openById(sheetId);
+    var sheet = ss.getSheetByName('SkorKuis');
+    if (!sheet) {
+      sheet = ss.insertSheet('SkorKuis');
+      sheet.appendRow(['Waktu', 'Nama', 'Mode Kuis', 'Skor', 'Benar', 'Total Soal']);
+    }
+
+    sheet.appendRow([
+      new Date(),
+      scoreData.nama || 'Siswa',
+      scoreData.mode || 'Kuis Seru',
+      scoreData.skor || 0,
+      scoreData.benar || 0,
+      scoreData.total || 10
+    ]);
+
+    return { success: true, storedInSheet: true };
+  } catch (error) {
+    return { success: false, error: error.toString() };
+  }
+}
+
+/**
+ * Fitur Opsional: Integrasi Gemini AI untuk mencari kosakata di luar database bawaan.
+ * Untuk mengaktifkan, tambahkan Script Property bernama "GEMINI_API_KEY" di Pengaturan Proyek Apps Script.
+ * @param {string} query - Kata Bahasa Inggris atau Indonesia yang dicari.
+ * @return {Object} Hasil analisis kamus AI.
+ */
+function askAIDictionary(query) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var apiKey = props.getProperty('GEMINI_API_KEY');
+
+    if (!apiKey) {
+      return {
+        success: false,
+        needsKey: true,
+        message: 'GEMINI_API_KEY belum diatur di Script Properties.'
+      };
+    }
+
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + apiKey;
+    var promptText =
+      'Kamu adalah kamus pintar Inggris-Indonesia. Berikan informasi untuk kata: "' + query + '". ' +
+      'Balas HANYA dalam format JSON valid tanpa markdown dengan struktur: ' +
+      '{"en":"kata bahasa inggris (kapital awal)","ipa":"/fonetik/","id":"arti bahasa indonesia","category":"pilih satu: Sehari-hari, Kata Kerja, Kata Sifat, Sekolah & Profesi, Hewan, Buah & Makanan, Alam & Tempat, Keluarga, Teknologi","emoji":"1 emoji relevan","exEn":"1 contoh kalimat bahasa inggris natural","exId":"terjemahan contoh kalimat bahasa indonesia","syn":"2-3 sinonim inggris","tip":"1 tips singkat penggunaan kata dalam bahasa indonesia"}';
+
+    var payload = {
+      contents: [{ parts: [{ text: promptText }] }],
+      generationConfig: { temperature: 0.2 }
+    };
+
+    var options = {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true
+    };
+
+    var response = UrlFetchApp.fetch(url, options);
+    var json = JSON.parse(response.getContentText());
+
+    if (json.candidates && json.candidates[0] && json.candidates[0].content) {
+      var rawText = json.candidates[0].content.parts[0].text.trim();
+      rawText = rawText.replace(/```json/g, '').replace(/```/g, '').trim();
+      var parsed = JSON.parse(rawText);
+      return { success: true, data: parsed };
+    }
+
+    return { success: false, message: 'Tidak ada respons dari AI.' };
+  } catch (error) {
+    return { success: false, message: error.toString() };
+  }
+}
